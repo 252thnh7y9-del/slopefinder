@@ -1,0 +1,29 @@
+# San Diego Slope Finder
+Run python3 -m http.server 8000 -d dist and open http://localhost:8000. All assets local. Node 18+ runs node test.js. Deploy dist as static files.
+USGS 3DEP NAD83 heights in meters, nodata -999999. Downloaded Dec 12 2026 from https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/ID/USGS_1_ID.tif for IDs n33w116 n33w117 n33w118 n34w116 n34w117 n34w118. Los Pinos sample 1453.24 m.
+To replace data use georeferenced DEMs with meter elevations and declared nodata covering the same region. Debian python3-gdal python3-numpy python3-pil gdal-bin. Run gdalbuildvrt mosaic.vrt /path/to/*.tif then /usr/bin/python3 prepare.py mosaic.vrt. Bilinear resampling to Web Mercator, half-meter encoding, 44 pixel buffer. Scale corrected at tile center. See in-app method for score.
+USGS PAD-US query on Dec 12 2026, pages at offsets 0 and 2000, simplified boundaries only for screening.
+https://services.arcgis.com/v01gqwM5QqNysAAi/arcgis/rest/services/PADUS_Public_Access/FeatureServer/0/query?geometry=-117.61,32.5,-115.96,33.56&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Unit_Nm,Pub_Access,MngNm_Desc&geometryPrecision=5&maxAllowableOffset=0.00025&f=geojson
+
+Major roads: U.S. Census Bureau TIGER/Line 2025 California primary and secondary roads, clipped to the study area. Rebuild with GDAL and Python 3:
+```
+curl -fsSL https://www2.census.gov/geo/tiger/TIGER2025/PRISECROADS/tl_2025_06_prisecroads.zip -o /tmp/roads.zip
+ogr2ogr -f GeoJSON -clipsrc -117.61 32.50 -115.96 33.56 -t_srs EPSG:4326 -select FULLNAME,RTTYP,MTFCC -lco COORDINATE_PRECISION=6 /tmp/sd-full.json /vsizip//tmp/roads.zip
+curl -fsSL https://www2.census.gov/geo/tiger/TIGER2025/ROADS/tl_2025_06073_roads.zip -o /tmp/localroads.zip
+/usr/bin/python3 roads.py /tmp/sd-full.json /vsizip//tmp/localroads.zip
+```
+
+City labels use Census TIGER/Line 2025 California place internal points within the map bounds, retaining the original San Diego, Julian, Oceanside and mountain reference points. Rebuild and test with:
+```
+curl -fsSL https://www2.census.gov/geo/tiger/TIGER2025/PLACE/tl_2025_06_place.zip -o /tmp/places.zip
+ogr2ogr -f CSV /tmp/places.csv /vsizip//tmp/places.zip -select NAME,INTPTLAT,INTPTLON,LSAD -spat -117.61 32.5 -115.96 33.56
+python3 places.py /tmp/places.csv
+node test-labels.js
+```
+
+County roads use 2025 TIGER/Line San Diego street aliases on identical segments, before simplification. Interstate and state highway numbers remain visible.
+
+Local streets use 2025 San Diego County TIGER/Line S1400 roads. Rebuild after downloading the roads archive above with `/usr/bin/python3 streets.py /vsizip//tmp/localroads.zip`. Level 12 includes lines at least 1 km long, levels 13–16 include all local streets. Street labels prioritize longer streets. A mapped road may be private or closed.
+
+### FAA screening overlay
+Downloaded 2026-12-12 from https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/ using each service's /FeatureServer/0/query endpoint. Query envelope -117.61,32.5,-115.96,33.56 with geometryType=esriGeometryEnvelope, spatialRel=esriSpatialRelIntersects, inSR=4326, outSR=4326, geometryPrecision=7, f=geojson. Save DoD_Mar_13 and Special_Use_Airspace with outFields=* as DoD_Mar_130.json and Special_Use_Airspace0.json. For FAA_UAS_FacilityMap_Data use outFields=OBJECTID,CEILING,APT1_NAME,APT2_NAME,APT3_NAME,MAP_EFF and orderByFields=OBJECTID. Increment resultOffset by returned record count until exceededTransferLimit clears and save the combined features array as facilities.json. Run /usr/bin/python3 air.py /path/to/extracts and node test-air.js. Review counts, dates, altitude attributes and update displayed snapshot dates before replacing a snapshot. The snapshot contained 2,247 facility cells, 61 national security features and 3 surface restricted areas. The FAA part-time national security and prohibited area queries returned no features in this envelope. Live NOTAMs, TFRs, activation schedules and other airspace classes are outside this screening layer. Facility grids are reference values for authorization review, not approvals or exact controlled airspace boundaries.

@@ -1,0 +1,224 @@
+const $=id=>document.getElementById(id),w={},bounds=L.latLngBounds([[32.5,-117.61],[33.56,-115.96]])
+let timer,land,areas=[],failed=false
+for(let [id,title,min,max,val,unit,step] of [['wind','Wind from',0,359,90,'°'],['tol','Aspect tolerance',0,90,35,'°'],['height','Minimum relief',10,800,150,' ft',10],['low','Minimum slope',1,60,20,'°'],['high','Maximum slope',1,85,40,'°'],['range','Windward distance',300,3600,1500,' ft',100],['opacity','Overlay opacity',0,100,65,'%']]){
+ w[id]=val
+ $('controls').insertAdjacentHTML('beforeend','<label>'+title+'<output id=o'+id+'>'+val+unit+'</output><input type=range id='+id+' min='+min+' max='+max+' step='+(step||1)+' value='+val+'></label>')
+ $(id).oninput=()=>{
+ w[id]=+$(id).value
+ if(w.low>w.high){let k=id==='low'?'high':'low';$(k).value=w[k]=w[id];$('o'+k).textContent=w[k]+'°'}
+ $('o'+id).textContent=w[id]+unit
+ document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('on',w.wind===i*45))
+ refresh()
+ }
+ if(id==='wind'){
+ let nav=document.createElement('nav');$('controls').append(nav)
+ 'N NE E SE S SW W NW'.split(' ').forEach((s,i)=>{let b=document.createElement('button');b.textContent=s;b.className=i===2?'on':'';b.onclick=()=>{$('wind').value=i*45;$('wind').oninput()};nav.append(b)})
+ }
+}
+const map=L.map('map',{minZoom:7,maxZoom:16,maxBounds:bounds.pad(.35),preferCanvas:true}).fitBounds(bounds)
+L.control.scale().addTo(map)
+map.attributionControl.setPrefix('Leaflet · USGS 3DEP / PAD-US')
+const cache=new Map()
+function report(){
+ let z=Math.max(10,Math.min(12,map.getZoom()))
+ $('status').innerHTML=failed?'Missing terrain. <button onclick="location.reload()">Retry</button>':'~'+Math.round(131000/2**z)+' m grid · '+(grid.isLoading()?'Analyzing…':'Tap a slope to inspect')
+}
+function refresh(){map.closePopup();clearTimeout(timer);$('status').textContent='Analyzing…';timer=setTimeout(()=>grid.redraw(),180)}
+$('only').onchange=refresh
+const grid=new (L.GridLayer.extend({createTile(c,done){
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d'),name=[c.z,c.x,c.y].join('-')+'.png'
+ canvas.width=canvas.height=256
+ let d=40075016.69/256/2**c.z/Math.cosh(Math.PI*(1-2*(c.y+.5)/2**c.z)),o=options(w,d)
+ function paint(h){
+ let pixels=ctx.createImageData(256,256),p=pixels.data
+ for(let y=0,j=0;y<256;y++)for(let x=0;x<256;x++,j+=4){
+ let i=(y+44)*344+x+44,v=assess(h,i,d,o)
+ if(!v)continue
+ let {e,n,score:s}=v,b=198+85*(e-n)/Math.hypot(1,e,n),t=o.opacity/100
+ if(Math.floor(h[i]/100)!==Math.floor(h[i-1]/100)||Math.floor(h[i]/100)!==Math.floor(h[i-344]/100))b*=.78
+ if(h[i]<=0&&v.slope===0)continue
+ if(($('only').checked&&s<1)||!v.slope)t=0
+ let k=Math.min(1,s*2),g=s===1?1:Math.min(.77,Math.max(0,s*2-1))
+ p[j]=b*(1-t)+t*(224+31*k-255*g)
+ p[j+1]=(b+6)*(1-t)+t*(63+141*k-51*g)
+ p[j+2]=(b-6)*(1-t)+t*(53+36*g);p[j+3]=255
+ }
+ ctx.putImageData(pixels,0,0);done(null,canvas)
+ }
+ if(cache.has(name))requestAnimationFrame(()=>paint(cache.get(name)))
+ else{
+ let img=new Image(),timeout=setTimeout(()=>img.onerror(),15000)
+ img.onerror=()=>{clearTimeout(timeout);img.onload=null;failed=true;done(Error(),canvas);report()}
+ img.onload=()=>{clearTimeout(timeout);let a=document.createElement('canvas');a.width=a.height=344;let q=a.getContext('2d');q.drawImage(img,0,0)
+ let p=q.getImageData(0,0,344,344).data,h=new Float32Array(344*344)
+ for(let i=0;i<h.length;i++){let v=p[i*4]*256+p[i*4+1];h[i]=v?(v-1000)/2:NaN}
+ if(cache.size>100)cache.delete(cache.keys().next().value)
+ cache.set(name,h);paint(h)}
+ img.src=name
+ }
+ return canvas
+}}))({bounds,minNativeZoom:10,maxNativeZoom:12,noWrap:true})
+grid.on('load',report).addTo(map)
+map.on('zoomend',report)
+$('peak').onclick=()=>map.setView([32.734221,-116.57724],13)
+$('reset').onclick=()=>map.fitBounds(bounds)
+const towns=L.layerGroup().addTo(map)
+const metrics=document.createElement('canvas').getContext('2d')
+metrics.font='bold 14px system-ui'
+function drawTowns(){
+ towns.clearLayers()
+ const zoom=map.getZoom()
+ metrics.font='bold 14px system-ui'
+ const labels=townLayout(zoom,(lat,lng)=>map.project([lat,lng],zoom),name=>metrics.measureText(name).width)
+ for(const {name,lat,lng,width,offset} of labels){
+  const label=document.createElement('span')
+  label.textContent=name
+  const icon=L.divIcon({className:'town',html:label,iconSize:[width,20],iconAnchor:[width/2-offset,10]})
+  L.marker([lat,lng],{interactive:false,keyboard:false,icon}).addTo(towns)
+ }
+}
+drawTowns()
+map.on('zoomend',drawTowns)
+const codes={OA:'Open',RA:'Restricted',XA:'Closed',UK:'Unknown'}
+fetch('land.json',{signal:AbortSignal.timeout(20000)}).then(r=>r.json()).then(data=>{
+ land=L.geoJSON(data,{interactive:false,style:f=>({color:({OA:'#0058cd',RA:'#9820cc',XA:'#171722'})[f.properties.Pub_Access]||'#888',weight:1.4,fillOpacity:.16}),onEachFeature:(f,l)=>areas.push(l)})
+ $('access').onchange()
+}).catch(()=>{$('key').textContent='Access unavailable. Reload to retry.'})
+$('access').onchange=()=>{$('key').hidden=!$('access').checked;if(land)$('access').checked?land.addTo(map):land.remove()}
+function inside(r,x,y){
+ let hit=false
+ for(let i=0,j=r.length-1;i<r.length;j=i++){
+ let [a,b]=r[i],[c,d]=r[j]
+ if((b>y)!=(d>y)&&x<(c-a)*(y-b)/(d-b)+a)hit=!hit
+ }
+ return hit
+}
+const inspectAir=setupAir()
+map.on('click',({latlng:l})=>{
+ let z=Math.max(10,Math.min(12,map.getZoom())),p=map.project(l,z).floor(),x=p.x>>8,y=p.y>>8,h=cache.get([z,x,y].join('-')+'.png'),d=40075016.69/256/2**z/Math.cosh(Math.PI*(1-2*(y+.5)/2**z))
+ let v=h&&assess(h,(p.y%256+44)*344+p.x%256+44,d,options(w,d)),div=document.createElement('div')
+ div.innerHTML='<b>'+l.lat.toFixed(5)+', '+l.lng.toFixed(5)+'</b><br>'+(v?'Score '+Math.floor(v.score*100)+'% · '+Math.round(v.a)+' ft elevation<br>Slope '+v.slope.toFixed(1)+'° · Aspect '+(v.slope?Math.round(v.aspect)%360+'°':'—')+'<br>Windward relief '+Math.round(v.r)+' ft':'Terrain unavailable')+'<hr>'
+ inspectAir(l,div)
+ let hits=new Set()
+ for(let a of areas)if(a.getBounds().contains(l)){
+ let {geometry:g,properties:b}=a.feature
+ if((g.type==='Polygon'?[g.coordinates]:g.coordinates).some(poly=>poly.filter(r=>inside(r,l.lng,l.lat)).length%2))hits.add((codes[b.Pub_Access]||'Unknown')+' · '+b.MngNm_Desc+' · '+b.Unit_Nm)
+ }
+ for(let s of hits.size?hits:['Access unknown']){let line=document.createElement('div');line.textContent=s;div.append(line)}
+ div.insertAdjacentHTML('beforeend','<br><a target="_blank" rel="noopener" href="https://maps.google.com/?q='+l.lat+','+l.lng+'">View location</a>')
+ L.popup({maxHeight:230}).setLatLng(l).setContent(div).openOn(map)
+})
+
+// Keep roads above land shading and below town names. Neither layer captures taps.
+const roadPane=map.createPane('roadPane')
+roadPane.style.zIndex=425
+roadPane.style.pointerEvents='none'
+const roadInk=L.canvas({pane:'roadPane',padding:.25})
+const lines=L.layerGroup(),badges=L.layerGroup()
+let routes=[]
+const streetCache=new Map()
+let streetVersion=0,locals=[]
+function streetData(key){
+ if(!streetCache.has(key)){
+  const request=fetch('streets/'+key+'.json',{signal:AbortSignal.timeout(15000)})
+   .then(r=>{if(!r.ok)throw Error('Street data unavailable');return r.json()})
+   .catch(err=>{streetCache.delete(key);throw err})
+  streetCache.set(key,request)
+ }
+ return streetCache.get(key)
+}
+async function refreshStreets(){
+ const version=++streetVersion,z=map.getZoom(),view=map.getBounds().pad(.08)
+ locals=[]
+ drawRoads()
+ $('streetStatus').textContent=''
+ if(!$('streets').checked)return
+ if(z<12){$('streetStatus').textContent='Zoom in to see local streets.';return}
+ $('streetStatus').textContent='Loading local streets…'
+ try{
+  const index=await streetData('index')
+  if(version!==streetVersion)return
+  const keys=index.filter(key=>{
+   const [x,y]=key.split('_').map(Number)
+   return view.intersects([[y/10,x/10],[(y+1)/10,(x+1)/10]])
+  })
+  const groups=await Promise.all(keys.map(streetData))
+  if(version!==streetVersion)return
+  const seen=new Set()
+  for(const group of groups)for(const [id,name,coords] of group){
+   if(seen.has(id))continue
+   seen.add(id)
+   const points=coords.map(([x,y])=>L.latLng(y,x))
+   if(!view.intersects(L.latLngBounds(points)))continue
+   const length=points.reduce((s,p,i)=>i?s+p.distanceTo(points[i-1]):0,0)
+   if(z===12&&length<1000)continue
+   locals.push({name,rank:4,points,length})
+  }
+  $('streetStatus').textContent=z===12?'Zoom in for neighborhood streets.':''
+  drawRoads()
+ }catch(err){
+  if(version===streetVersion)$('streetStatus').innerHTML='<button onclick="refreshStreets()">Retry local streets</button>'
+ }
+}
+function drawRoads(){
+ lines.clearLayers()
+ badges.clearLayers()
+ if(locals.length){
+  const paths=locals.map(r=>r.points),weight=1+(map.getZoom()-12)*.45
+  for(const edge of [true,false])L.polyline(paths,{renderer:roadInk,interactive:false,
+   weight:weight+(edge?1.2:0),color:edge?'#535c5f':'#fff',opacity:edge?.65:.92}).addTo(lines)
+ }
+ const z=map.getZoom(),limit=z<10?1:z<11?2:3
+ const visible=($('roads').checked?routes:[]).filter(r=>r.rank<=limit&&map.getBounds().pad(.25).intersects(r.bounds))
+ for(const edge of [true,false])for(const {rank,points} of visible.slice().reverse()){
+  const width=(rank===0?2.5:rank===1?1.8:1.2)*Math.min(2,2**((z-10)/6))
+  L.polyline(points,{renderer:roadInk,interactive:false,weight:width+(edge?1.6:0),
+   color:edge?'#485053':rank===0?'#ffca63':rank===1?'#fff2b6':'#fff',smoothFactor:.5}).addTo(lines)
+ }
+ const used=[],size=map.getSize()
+ map.eachLayer(m=>{
+  if(m.options.icon?.options.className==='town'){
+   let {x,y}=map.latLngToContainerPoint(m.getLatLng())
+   const {iconSize,iconAnchor}=m.options.icon.options
+   used.push({x:x+iconSize[0]/2-iconAnchor[0],y,width:iconSize[0]})
+  }
+ })
+ // Give longer named county roads first choice of label position at street scale.
+ if(z>=13)for(const r of locals)if(r.length>=({13:1800,14:650,15:250}[z]||80))visible.push(r)
+ const priority=r=>z>=11&&r.rank===2?-1:r.rank
+ visible.sort((a,b)=>priority(a)-priority(b)||b.length-a.length)
+ metrics.font='600 12px system-ui'
+ for(const {name,rank,points} of visible){
+  if(!name||rank===3&&z<13||rank===2&&z<11)continue
+  const width=18+Math.ceil(metrics.measureText(name).width)
+  const mid=Math.floor(points.length/2)
+  for(let i=0;i<points.length;i++){
+   const point=points[mid+(i%2?-(i+1)/2:i/2)]
+   const {x,y}=map.latLngToContainerPoint(point)
+   if(x<width/2+15||x>size.x-width/2-15||y<35||y>size.y-83||x<70&&y<110)continue
+   if(used.some(a=>Math.abs(x-a.x)<(width+a.width)/2+22&&Math.abs(y-a.y)<38||
+    name===a.name&&Math.hypot(x-a.x,y-a.y)<260))continue
+   const label=document.createElement('span')
+   label.textContent=name
+   label.style.cssText='display:inline-block;white-space:nowrap;border:1px solid #fff;border-radius:6px;padding:1px 5px;box-shadow:0 1px 3px #0006;font:600 12px/16px system-ui;background:'+(rank===0?'#244f84;color:white':'#fffdf3;color:#223b37')
+   if(rank===4)label.style.cssText='white-space:nowrap;font:600 12px/20px system-ui;color:#203537;text-shadow:0 0 2px white,0 0 3px white,0 0 4px white,0 0 5px white'
+   L.marker(point,{interactive:false,keyboard:false,pane:'shadowPane',icon:L.divIcon({html:label,className:'route',iconSize:[width,20]})}).addTo(badges)
+   used.push({x,y,width,name})
+   break
+  }
+ }
+}
+fetch('roads.json',{signal:AbortSignal.timeout(15000)}).then(r=>r.json()).then(data=>{
+ routes=data.map(([rank,name,coords])=>{
+  const points=coords.map(([lng,lat])=>L.latLng(lat,lng))
+  const length=points.reduce((sum,p,i)=>i?sum+p.distanceTo(points[i-1]):0,0)
+  return {rank,name,points,length,bounds:L.latLngBounds(points)}
+ })
+ drawRoads()
+}).catch(()=>{$('roadError').hidden=false})
+
+lines.addTo(map);badges.addTo(map)
+map.on('moveend',refreshStreets)
+$('roads').onchange=drawRoads
+$('streets').onchange=refreshStreets
+refreshStreets()
