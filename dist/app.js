@@ -63,7 +63,6 @@ grid.on('load',report).addTo(map)
 map.on('zoomend',report)
 const imagery=L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,zIndex:0,attribution:'Imagery: USGS The National Map'})
 $('base').onchange=()=>{if($('base').value==='sat')imagery.addTo(map);else imagery.remove();refresh()}
-$('reset').onclick=()=>map.fitBounds(bounds)
 const towns=L.layerGroup().addTo(map)
 const metrics=document.createElement('canvas').getContext('2d')
 metrics.font='bold 14px system-ui'
@@ -135,7 +134,7 @@ async function refreshStreets(){
  drawRoads()
  $('streetStatus').textContent=''
  if(!$('streets').checked)return
- if(z<12){$('streetStatus').textContent='Zoom in to see local streets.';return}
+ if(z<12)return
  $('streetStatus').textContent='Loading local streets…'
  try{
   const index=await streetData('index')
