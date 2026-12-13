@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id),w={},bounds=L.latLngBounds([[32.5,-117.61],[33.56,-115.96]])
 let timer,land,areas=[],failed=false
-for(let [id,title,min,max,val,unit,step] of [['wind','Wind from',0,359,90,'°'],['tol','Aspect tolerance',0,90,35,'°'],['height','Minimum relief',10,800,150,' ft',10],['low','Minimum slope',1,60,20,'°'],['high','Maximum slope',1,85,40,'°'],['range','Windward distance',300,3600,1500,' ft',100],['opacity','Overlay opacity',0,100,65,'%']]){
+for(let [id,title,min,max,val,unit,step] of [['wind','Wind from',0,359,270,'°'],['tol','Aspect tolerance',0,90,35,'°'],['height','Minimum relief',10,800,150,' ft',10],['low','Minimum slope',1,60,20,'°'],['high','Maximum slope',1,85,40,'°'],['range','Windward distance',300,3600,1500,' ft',100],['opacity','Overlay opacity',0,100,65,'%']]){
  w[id]=val
  $('controls').insertAdjacentHTML('beforeend','<label>'+title+'<output id=o'+id+'>'+val+unit+'</output><input type=range id='+id+' min='+min+' max='+max+' step='+(step||1)+' value='+val+'></label>')
  $(id).oninput=()=>{
@@ -12,7 +12,7 @@ for(let [id,title,min,max,val,unit,step] of [['wind','Wind from',0,359,90,'°'],
  }
  if(id==='wind'){
  let nav=document.createElement('nav');$('controls').append(nav)
- 'N NE E SE S SW W NW'.split(' ').forEach((s,i)=>{let b=document.createElement('button');b.textContent=s;b.className=i===2?'on':'';b.onclick=()=>{$('wind').value=i*45;$('wind').oninput()};nav.append(b)})
+ 'N NE E SE S SW W NW'.split(' ').forEach((s,i)=>{let b=document.createElement('button');b.textContent=s;b.className=i===6?'on':'';b.onclick=()=>{$('wind').value=i*45;$('wind').oninput()};nav.append(b)})
  }
 }
 const map=L.map('map',{minZoom:7,maxZoom:16,maxBounds:bounds.pad(.35),preferCanvas:true}).fitBounds(bounds)
