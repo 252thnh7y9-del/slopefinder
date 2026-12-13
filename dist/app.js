@@ -92,16 +92,25 @@ $('access').onchange=()=>{$('key').hidden=!$('access').checked;if(land)$('access
 const cityPane=map.createPane('cityPane')
 cityPane.style.zIndex=420
 cityPane.style.pointerEvents='none'
-let cities
+// City outlines are optional, but the data always loads so tapped points can show city rules.
+let cities,cityFailed=false
+const cityRules={Carlsbad:'RC aircraft are prohibited according to <a href="https://ecode360.com/44007387" target="_blank" rel="noopener">Carlsbad Municipal Code § 11.32.030(32)</a>'}
 $('cities').onchange=()=>{
- if(!$('cities').checked){if(cities&&cities.remove)cities.remove();return}
- if(cities){if(cities.addTo)cities.addTo(map);return}
- cities=fetch('cities.json',{signal:AbortSignal.timeout(15000)}).then(r=>r.json()).then(data=>{
-  cities=L.geoJSON(data,{pane:'cityPane',interactive:false,style:{color:'#1b2a4e',weight:2,dashArray:'7 4',fill:false}})
-  $('cities').onchange()
- }).catch(()=>{cities=null;$('cityError').hidden=false})
+ $('cityError').hidden=!(cityFailed&&$('cities').checked)
+ if(cities)$('cities').checked?cities.addTo(map):cities.remove()
 }
-$('cities').onchange()
+fetch('cities.json',{signal:AbortSignal.timeout(15000)}).then(r=>r.json()).then(data=>{
+ cities=L.geoJSON(data,{pane:'cityPane',interactive:false,style:{color:'#1b2a4e',weight:2,dashArray:'7 4',fill:false}})
+ $('cities').onchange()
+}).catch(()=>{cityFailed=true;$('cities').onchange()})
+function cityNotes(l){
+ const notes=[]
+ if(cities)cities.eachLayer(layer=>{
+  const {geometry:g,properties:{name}}=layer.feature
+  if(cityRules[name]&&layer.getBounds().contains(l)&&(g.type==='Polygon'?[g.coordinates]:g.coordinates).some(poly=>poly.filter(r=>inside(r,l.lng,l.lat)).length%2))notes.push(cityRules[name])
+ })
+ return notes
+}
 function inside(r,x,y){
  let hit=false
  for(let i=0,j=r.length-1;i<r.length;j=i++){
@@ -115,6 +124,7 @@ map.on('click',({latlng:l})=>{
  let z=Math.max(10,Math.min(12,map.getZoom())),p=map.project(l,z).floor(),x=p.x>>8,y=p.y>>8,h=cache.get([z,x,y].join('-')+'.png'),d=40075016.69/256/2**z/Math.cosh(Math.PI*(1-2*(y+.5)/2**z))
  let v=h&&assess(h,(p.y%256+44)*344+p.x%256+44,d,options(w,d)),div=document.createElement('div')
  div.innerHTML='<b>'+l.lat.toFixed(5)+', '+l.lng.toFixed(5)+'</b><br>'+(v?'Score '+Math.floor(v.score*100)+'% · '+Math.round(v.a)+' ft elevation<br>Slope '+v.slope.toFixed(1)+'° · Aspect '+(v.slope?Math.round(v.aspect)%360+'°':'—')+'<br>Windward relief '+Math.round(v.r)+' ft':'Terrain unavailable')+'<hr>'
+ for(let note of cityNotes(l))div.insertAdjacentHTML('beforeend','<div style="color:#a3001b;font-weight:600;margin-bottom:8px">'+note+'</div>')
  inspectAir(l,div)
  let hits=new Set()
  for(let a of areas)if(a.getBounds().contains(l)){
