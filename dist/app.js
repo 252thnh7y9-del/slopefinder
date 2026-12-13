@@ -30,7 +30,7 @@ const grid=new (L.GridLayer.extend({createTile(c,done){
  canvas.width=canvas.height=256
  let d=40075016.69/256/2**c.z/Math.cosh(Math.PI*(1-2*(c.y+.5)/2**c.z)),o=options(w,d)
  function paint(h){
- let pixels=ctx.createImageData(256,256),p=pixels.data
+ let pixels=ctx.createImageData(256,256),p=pixels.data,sat=$('base').value==='sat'
  for(let y=0,j=0;y<256;y++)for(let x=0;x<256;x++,j+=4){
  let i=(y+44)*344+x+44,v=assess(h,i,d,o)
  if(!v)continue
@@ -39,6 +39,7 @@ const grid=new (L.GridLayer.extend({createTile(c,done){
  if(h[i]<=0&&v.slope===0)continue
  if(($('only').checked&&s<1)||!v.slope)t=0
  let k=Math.min(1,s*2),g=s===1?1:Math.min(.77,Math.max(0,s*2-1))
+ if(sat){p[j]=224+31*k-255*g;p[j+1]=63+141*k-51*g;p[j+2]=53+36*g;p[j+3]=255*t;continue}
  p[j]=b*(1-t)+t*(224+31*k-255*g)
  p[j+1]=(b+6)*(1-t)+t*(63+141*k-51*g)
  p[j+2]=(b-6)*(1-t)+t*(53+36*g);p[j+3]=255
@@ -60,7 +61,8 @@ const grid=new (L.GridLayer.extend({createTile(c,done){
 }}))({bounds,minNativeZoom:10,maxNativeZoom:12,noWrap:true})
 grid.on('load',report).addTo(map)
 map.on('zoomend',report)
-$('peak').onclick=()=>map.setView([32.734221,-116.57724],13)
+const imagery=L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,zIndex:0,attribution:'Imagery: USGS The National Map'})
+$('base').onchange=()=>{if($('base').value==='sat')imagery.addTo(map);else imagery.remove();refresh()}
 $('reset').onclick=()=>map.fitBounds(bounds)
 const towns=L.layerGroup().addTo(map)
 const metrics=document.createElement('canvas').getContext('2d')
