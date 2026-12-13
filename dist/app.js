@@ -111,7 +111,6 @@ function inspectCity(l,div){
  })
  if(!names.length)return
  const section=document.createElement('section')
- section.style.marginBottom='8px'
  section.innerHTML='<b>City Code Restrictions</b>'
  for(const name of names){
   const city=document.createElement('div')
@@ -119,7 +118,7 @@ function inspectCity(l,div){
   section.append(city)
   if(cityRules[name])section.insertAdjacentHTML('beforeend','<div style="color:#000">'+cityRules[name]+'</div>')
  }
- div.append(section)
+ div.append(section,document.createElement('hr'))
 }
 function inside(r,x,y){
  let hit=false
