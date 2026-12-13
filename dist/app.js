@@ -103,15 +103,23 @@ fetch('cities.json',{signal:AbortSignal.timeout(15000)}).then(r=>r.json()).then(
  cities=L.geoJSON(data,{pane:'cityPane',interactive:false,style:{color:'#1b2a4e',weight:2,dashArray:'7 4',fill:false}})
  $('cities').onchange()
 }).catch(()=>{cityFailed=true;$('cities').onchange()})
-function inspectCity(l,div){
+// Unincorporated points fall back to the county name.
+let counties
+fetch('counties.json',{signal:AbortSignal.timeout(15000)}).then(r=>r.json()).then(data=>{counties=L.geoJSON(data)}).catch(()=>{})
+function within(group,l){
  const names=[]
- if(cities)cities.eachLayer(layer=>{
+ if(group)group.eachLayer(layer=>{
   const {geometry:g,properties:{name}}=layer.feature
   if(layer.getBounds().contains(l)&&(g.type==='Polygon'?[g.coordinates]:g.coordinates).some(poly=>poly.filter(r=>inside(r,l.lng,l.lat)).length%2))names.push(name)
  })
+ return names
+}
+function inspectCity(l,div){
+ let names=within(cities,l)
+ if(!names.length)names=within(counties,l)
  if(!names.length)return
  const section=document.createElement('section')
- section.innerHTML='<b>City Code Restrictions</b>'
+ section.innerHTML='<b>Government Code Restrictions</b>'
  for(const name of names){
   const city=document.createElement('div')
   city.textContent=name

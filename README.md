@@ -35,3 +35,10 @@ unzip -o /tmp/places.zip -d /tmp/places
 pip install pyshp shapely
 python3 cities.py /tmp/places/tl_2025_06_place.shp
 ```
+
+Unincorporated points in the popup show their county from 2025 TIGER/Line counties, clipped to the map's pannable area. Rebuild with:
+```
+curl -fsSL https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/tl_2025_us_county.zip -o /tmp/county.zip
+unzip -o /tmp/county.zip -d /tmp/county
+python3 counties.py /tmp/county/tl_2025_us_county.shp
+```
