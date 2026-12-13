@@ -86,6 +86,18 @@ fetch('land.json',{signal:AbortSignal.timeout(20000)}).then(r=>r.json()).then(da
  $('access').onchange()
 }).catch(()=>{$('key').textContent='Access unavailable. Reload to retry.'})
 $('access').onchange=()=>{$('key').hidden=!$('access').checked;if(land)$('access').checked?land.addTo(map):land.remove()}
+const cityPane=map.createPane('cityPane')
+cityPane.style.zIndex=420
+cityPane.style.pointerEvents='none'
+let cities
+$('cities').onchange=()=>{
+ if(!$('cities').checked){if(cities&&cities.remove)cities.remove();return}
+ if(cities){if(cities.addTo)cities.addTo(map);return}
+ cities=fetch('cities.json',{signal:AbortSignal.timeout(15000)}).then(r=>r.json()).then(data=>{
+  cities=L.geoJSON(data,{pane:'cityPane',interactive:false,style:{color:'#1b2a4e',weight:2,dashArray:'7 4',fill:false}})
+  $('cities').onchange()
+ }).catch(()=>{cities=null;$('cityError').hidden=false})
+}
 function inside(r,x,y){
  let hit=false
  for(let i=0,j=r.length-1;i<r.length;j=i++){
