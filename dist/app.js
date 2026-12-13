@@ -1,6 +1,7 @@
 const $=id=>document.getElementById(id),w={},bounds=L.latLngBounds([[32.5,-117.61],[33.56,-115.96]])
 let timer,land,areas=[],failed=false
 for(let [id,title,min,max,val,unit,step] of [['wind','Wind from',0,359,270,'°'],['tol','Aspect tolerance',0,90,35,'°'],['height','Minimum relief',10,800,150,' ft',10],['low','Minimum slope',1,60,20,'°'],['high','Maximum slope',1,85,40,'°'],['range','Windward distance',300,3600,1500,' ft',100],['opacity','Overlay opacity',0,100,65,'%']]){
+ if(Number.isFinite(saved[id])&&saved[id]>=min&&saved[id]<=max)val=saved[id]
  w[id]=val
  $('controls').insertAdjacentHTML('beforeend','<label>'+title+'<output id=o'+id+'>'+val+unit+'</output><input type=range id='+id+' min='+min+' max='+max+' step='+(step||1)+' value='+val+'></label>')
  $(id).oninput=()=>{
@@ -12,10 +13,11 @@ for(let [id,title,min,max,val,unit,step] of [['wind','Wind from',0,359,270,'°']
  }
  if(id==='wind'){
  let nav=document.createElement('nav');$('controls').append(nav)
- 'N NE E SE S SW W NW'.split(' ').forEach((s,i)=>{let b=document.createElement('button');b.textContent=s;b.className=i===6?'on':'';b.onclick=()=>{$('wind').value=i*45;$('wind').oninput()};nav.append(b)})
+ 'N NE E SE S SW W NW'.split(' ').forEach((s,i)=>{let b=document.createElement('button');b.textContent=s;b.className=w.wind===i*45?'on':'';b.onclick=()=>{$('wind').value=i*45;$('wind').oninput()};nav.append(b)})
  }
 }
 const map=L.map('map',{minZoom:7,maxZoom:16,maxBounds:bounds.pad(.35),preferCanvas:true}).fitBounds(bounds)
+if(Array.isArray(saved.view)&&saved.view.length===3&&saved.view.every(Number.isFinite))map.setView([saved.view[0],saved.view[1]],saved.view[2])
 L.control.scale().addTo(map)
 map.attributionControl.setPrefix('Leaflet · USGS 3DEP / PAD-US')
 const cache=new Map()
@@ -63,6 +65,7 @@ grid.on('load',report).addTo(map)
 map.on('zoomend',report)
 const imagery=L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,zIndex:0,attribution:'Imagery: USGS The National Map'})
 $('base').onchange=()=>{if($('base').value==='sat')imagery.addTo(map);else imagery.remove();refresh()}
+if($('base').value==='sat')imagery.addTo(map)
 const towns=L.layerGroup().addTo(map)
 const metrics=document.createElement('canvas').getContext('2d')
 metrics.font='bold 14px system-ui'
@@ -98,6 +101,7 @@ $('cities').onchange=()=>{
   $('cities').onchange()
  }).catch(()=>{cities=null;$('cityError').hidden=false})
 }
+$('cities').onchange()
 function inside(r,x,y){
  let hit=false
  for(let i=0,j=r.length-1;i<r.length;j=i++){
@@ -235,3 +239,14 @@ map.on('moveend',refreshStreets)
 $('roads').onchange=drawRoads
 $('streets').onchange=refreshStreets
 refreshStreets()
+// Remember settings and map view between visits.
+function saveSettings(){
+ const c=map.getCenter(),s={view:[+c.lat.toFixed(5),+c.lng.toFixed(5),map.getZoom()],base:$('base').value}
+ for(const id of ['wind','tol','height','low','high','range','opacity'])s[id]=w[id]
+ for(const id of ['only','roads','streets','access','cities','air'])s[id]=$(id).checked
+ try{localStorage.setItem('slopeFinder',JSON.stringify(s))}catch(e){}
+}
+document.querySelector('aside').addEventListener('input',saveSettings)
+document.querySelector('aside').addEventListener('change',saveSettings)
+document.querySelector('aside').addEventListener('click',saveSettings)
+map.on('moveend',saveSettings)
