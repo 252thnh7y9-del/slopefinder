@@ -36,7 +36,7 @@ for(let [id,title,min,max,val,unit,step] of [['wind','Wind from',0,359,270,'°']
  'N NE E SE S SW W NW'.split(' ').forEach((s,i)=>{let b=document.createElement('button');b.textContent=s;b.className=nearestWind()===i?'on':'';b.onclick=()=>{$('wind').value=i*45;$('wind').oninput()};nav.append(b)})
  }
 }
-const map=L.map('map',{minZoom:7,maxZoom:16,maxBounds:bounds.pad(.35),preferCanvas:true,closePopupOnClick:false}).fitBounds(bounds)
+const map=L.map('map',{minZoom:9,maxZoom:16,maxBounds:bounds.pad(.35),preferCanvas:true,closePopupOnClick:false}).fitBounds(bounds)
 if(Array.isArray(saved.view)&&saved.view.length===3&&saved.view.every(Number.isFinite))map.setView([saved.view[0],saved.view[1]],saved.view[2])
 L.control.scale().addTo(map)
 map.attributionControl.setPrefix('Leaflet · USGS 3DEP / PAD-US')
