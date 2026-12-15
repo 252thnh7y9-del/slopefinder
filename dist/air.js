@@ -64,13 +64,13 @@ function setupAir(){
    if(layer.getBounds().contains(point)&&containsAir(layer.feature,point))hits.add(layer.feature.properties.label)
   })
   const section=document.createElement('section')
-  section.innerHTML='<b>FAA airspace · Dec 12, 2026</b>'
+  section.innerHTML='<b>FAA Airspace Restrictions</b>'
   for(const text of hits.size?[...hits].reverse():[state||'No mapped match. Other restrictions may apply.']){
    const p=document.createElement('div')
    p.textContent=text
    section.append(p)
   }
-  section.insertAdjacentHTML('beforeend','<div>Not flight clearance. Check <a href="https://www.faa.gov/uas/getting_started/b4ufly" target="_blank" rel="noopener">B4UFLY</a> and <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">TFRs</a>.</div><hr><b>Ground access</b>')
+  section.insertAdjacentHTML('beforeend','<div>Not flight clearance. Check <a href="https://www.faa.gov/uas/getting_started/b4ufly" target="_blank" rel="noopener">B4UFLY</a> and <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">TFRs</a>.</div>')
   div.append(section)
  }
 }

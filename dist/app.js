@@ -34,7 +34,7 @@ for(let [id,title,min,max,val,unit,step] of [['wind','Wind from',0,359,270,'°']
  'N NE E SE S SW W NW'.split(' ').forEach((s,i)=>{let b=document.createElement('button');b.textContent=s;b.className=w.wind===i*45?'on':'';b.onclick=()=>{$('wind').value=i*45;$('wind').oninput()};nav.append(b)})
  }
 }
-const map=L.map('map',{minZoom:7,maxZoom:16,maxBounds:bounds.pad(.35),preferCanvas:true}).fitBounds(bounds)
+const map=L.map('map',{minZoom:7,maxZoom:16,maxBounds:bounds.pad(.35),preferCanvas:true,closePopupOnClick:false}).fitBounds(bounds)
 if(Array.isArray(saved.view)&&saved.view.length===3&&saved.view.every(Number.isFinite))map.setView([saved.view[0],saved.view[1]],saved.view[2])
 L.control.scale().addTo(map)
 map.attributionControl.setPrefix('Leaflet · USGS 3DEP / PAD-US')
@@ -114,7 +114,6 @@ cityPane.style.zIndex=420
 cityPane.style.pointerEvents='none'
 // City outlines are optional, but the data always loads so tapped points can show city rules.
 let cities,cityFailed=false
-const cityRules={Carlsbad:'RC aircraft are prohibited according to <a href="https://ecode360.com/44007387" target="_blank" rel="noopener">Carlsbad Municipal Code § 11.32.030(32)</a>'}
 $('cities').onchange=()=>{
  $('cityError').hidden=!(cityFailed&&$('cities').checked)
  if(cities)$('cities').checked?cities.addTo(map):cities.remove()
@@ -142,14 +141,14 @@ function inspectCity(l,div){
  if(!names.length)names=within(counties,l)
  if(!names.length)return
  const section=document.createElement('section')
- section.innerHTML='<b>Government Code Restrictions</b>'
+ section.innerHTML='<b>Government Restrictions</b>'
  for(const name of names){
-  const city=document.createElement('div')
-  city.textContent=name
-  section.append(city)
-  if(cityRules[name])section.insertAdjacentHTML('beforeend','<div style="color:#000">'+cityRules[name]+'</div>')
+  // Cities read "City of Carlsbad"; counties already end in "County".
+  const place=/ County$/.test(name)?name:'City of '+name,line=document.createElement('div')
   const anchor=ruleAnchors[name]||(ruleCities.includes(name)&&name.toLowerCase().replace(/[^a-z0-9]+/g,'-'))
-  if(anchor)section.insertAdjacentHTML('beforeend','<div><a href="rules.html#'+anchor+'" target="_blank" rel="noopener">Local RC aircraft rules</a></div>')
+  if(anchor){const a=document.createElement('a');a.href='rules.html#'+anchor;a.target='_blank';a.rel='noopener';a.textContent=place+' RC Aircraft Rules';line.append(a)}
+  else line.textContent=place
+  section.append(line)
  }
  div.append(section,document.createElement('hr'))
 }
@@ -174,21 +173,26 @@ function showSpot(l,pin){
  let {geometry:g,properties:b}=a.feature
  if((g.type==='Polygon'?[g.coordinates]:g.coordinates).some(poly=>poly.filter(r=>inside(r,l.lng,l.lat)).length%2))hits.add((codes[b.Pub_Access]||'Unknown')+' · '+b.MngNm_Desc+' · '+b.Unit_Nm)
  }
+ div.insertAdjacentHTML('beforeend','<hr><b>Ground Access</b>')
  for(let s of hits.size?hits:['Access unknown']){let line=document.createElement('div');line.textContent=s;div.append(line)}
- div.insertAdjacentHTML('beforeend','<br><a target="_blank" rel="noopener" href="https://maps.google.com/?q='+l.lat+','+l.lng+'">View location</a>')
- const button=document.createElement('button'),row=document.createElement('div')
- button.textContent=pin?'Remove pin':'Pin location';button.style.padding='6px 12px'
+ div.insertAdjacentHTML('beforeend','<hr><b>Actions</b><div class=actions><a class=action target="_blank" rel="noopener" href="https://maps.google.com/?q='+l.lat+','+l.lng+'">View Location in Google Maps</a></div>')
+ const button=document.createElement('button')
+ button.className='action';button.textContent=pin?'Remove Pin':'Add Pin'
  button.onclick=()=>{if(pin){removePin(pin);map.closePopup()}else showSpot(l,addPin(l,true))}
- row.style.marginTop='10px';row.append(button);div.append(row)
- L.popup({maxHeight:230,offset:pin?[0,-26]:[0,7]}).setLatLng(l).setContent(div).openOn(map)
+ div.lastChild.append(button)
+ popup=L.popup({maxHeight:230,closeButton:false,offset:pin?[0,-26]:[0,7]}).setLatLng(l).setContent(div).openOn(map)
 }
-map.on('click',({latlng:l})=>showSpot(l))
+// A click with a popup open only closes it; the next click opens a new one.
+let popup
+const popupOpen=()=>popup&&map.hasLayer(popup)
+function tapSpot(l,pin){if(popupOpen())map.closePopup();else showSpot(l,pin)}
+map.on('click',({latlng:l})=>tapSpot(l))
 // Pinned locations, kept in this browser's localStorage.
 const pins=[],pinIcon=L.divIcon({className:'',iconSize:[24,32],iconAnchor:[12,32],html:'<svg width=24 height=32 viewBox="0 0 24 32"><path d="M12 31C12 31 2 18.5 2 11.5a10 10 0 0 1 20 0C22 18.5 12 31 12 31z" fill="#1d4ed8" stroke="white" stroke-width="2"/><circle cx=12 cy=11.5 r=4 fill="white"/></svg>'})
 function savePins(){try{localStorage.setItem('slopeFinderPins',JSON.stringify(pins.map(m=>{const l=m.getLatLng();return [+l.lat.toFixed(6),+l.lng.toFixed(6)]})))}catch(e){}}
 function addPin(l,save){
  const marker=L.marker(l,{icon:pinIcon,title:'Pinned location',zIndexOffset:1000}).addTo(map)
- marker.on('click',()=>showSpot(marker.getLatLng(),marker))
+ marker.on('click',()=>tapSpot(marker.getLatLng(),marker))
  pins.push(marker);if(save)savePins()
  return marker
 }

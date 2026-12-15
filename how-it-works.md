@@ -93,10 +93,12 @@ A map click finds the zoom level clamped to 10–12, the tile and the pixel unde
 
 The popup then adds:
 
-- **Government Code Restrictions.** Point-in-polygon tests against `cities.json`, falling back to `counties.json`, plus any rule in `cityRules` and a link into `rules.html`.
-- **FAA airspace.** Every feature from `air.json` containing the point.
-- **Ground access.** Every PAD-US unit from `land.json` containing the point.
-- **Pin location / Remove pin.**
+- **Government Restrictions.** Point-in-polygon tests against `cities.json`, falling back to `counties.json`. Places with a section in `rules.html` (`ruleCities`, `ruleAnchors`) show a link such as "City of Carlsbad RC Aircraft Rules"; others show the place name.
+- **FAA Airspace Restrictions.** Every feature from `air.json` containing the point.
+- **Ground Access.** Every PAD-US unit from `land.json` containing the point.
+- **Actions.** View Location in Google Maps, and Add Pin or Remove Pin.
+
+The map is created with `closePopupOnClick: false` and popups have no close button. `tapSpot()` closes an open popup on the next map or pin click instead of opening another, so every other click opens one.
 
 Point-in-polygon tests use the even-odd ray casting in `inside()`, with a bounding-box check first.
 
