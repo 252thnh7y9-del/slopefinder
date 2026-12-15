@@ -42,3 +42,5 @@ curl -fsSL https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/tl_2025_us_county.
 unzip -o /tmp/county.zip -d /tmp/county
 python3 counties.py /tmp/county/tl_2025_us_county.shp
 ```
+
+`rules.md` is the public copy of the RC aircraft rules notes (`aircraftrules.md`), linked from the sidebar. After editing it, rebuild `dist/rules.html` with `pip install markdown` and `python3 rules.py`.
