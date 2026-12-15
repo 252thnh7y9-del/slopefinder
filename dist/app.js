@@ -174,7 +174,9 @@ function showSpot(l,pin){
  let z=Math.max(10,Math.min(12,map.getZoom())),p=map.project(l,z).floor(),x=p.x>>8,y=p.y>>8,h=cache.get([z,x,y].join('-')+'.png'),d=40075016.69/256/2**z/Math.cosh(Math.PI*(1-2*(y+.5)/2**z))
  let v=h&&assess(h,(p.y%256+44)*344+p.x%256+44,d,options(w,d)),div=document.createElement('div'),zero=v&&blockedBy(l)
  if(zero)v.score=0
- div.innerHTML='<b>'+l.lat.toFixed(5)+', '+l.lng.toFixed(5)+'</b><a class=gmaps target="_blank" rel="noopener" href="https://maps.google.com/?q='+l.lat+','+l.lng+'">Open in Google Maps</a><br>'+(v?'Score '+Math.floor(v.score*100)+'%'+(zero?' ('+zero+')':'')+' · '+Math.round(v.a)+' ft elevation<br>Slope '+v.slope.toFixed(1)+'° · Aspect '+(v.slope?Math.round(v.aspect)%360+'°':'—')+'<br>Windward relief '+Math.round(v.r)+' ft':'Terrain unavailable')+'<hr>'
+ // Google Earth 3D view: ground altitude in meters, camera 1.2 km away, tilted 70°, facing into the wind.
+ const earth='https://earth.google.com/web/@'+l.lat.toFixed(6)+','+l.lng.toFixed(6)+','+Math.round(v?v.a*.3048:0)+'a,1200d,35y,'+w.wind+'h,70t,0r'
+ div.innerHTML='<div style="white-space:nowrap"><b>'+l.lat.toFixed(5)+', '+l.lng.toFixed(5)+'</b><a class=gmaps target="_blank" rel="noopener" href="'+earth+'">Google Earth</a><a class=gmaps target="_blank" rel="noopener" href="https://maps.google.com/?q='+l.lat+','+l.lng+'">Google Maps</a></div>'+(v?'Score '+Math.floor(v.score*100)+'%'+(zero?' ('+zero+')':'')+' · '+Math.round(v.a)+' ft elevation<br>Slope '+v.slope.toFixed(1)+'° · Aspect '+(v.slope?Math.round(v.aspect)%360+'°':'—')+'<br>Windward relief '+Math.round(v.r)+' ft':'Terrain unavailable')+'<hr>'
  inspectCity(l,div)
  inspectAir(l,div)
  let hits=new Set()
@@ -190,7 +192,7 @@ function showSpot(l,pin){
  button.onclick=()=>{if(pin){removePin(pin);map.closePopup()}else showSpot(l,addPin(l,true))}
  div.lastChild.append(button)
  // Tall enough for most points without scrolling, but never taller than the map leaves room for.
- popup=L.popup({maxHeight:Math.max(200,Math.min(420,map.getSize().y-70)),closeButton:false,offset:pin?[0,-26]:[0,7]}).setLatLng(l).setContent(div).openOn(map)
+ popup=L.popup({maxWidth:340,maxHeight:Math.max(200,Math.min(420,map.getSize().y-70)),closeButton:false,offset:pin?[0,-26]:[0,7]}).setLatLng(l).setContent(div).openOn(map)
 }
 // A click with a popup open only closes it; the next click opens a new one.
 let popup

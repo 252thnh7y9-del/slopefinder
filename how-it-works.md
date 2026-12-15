@@ -96,7 +96,7 @@ The popup then adds:
 - **Government Restrictions.** Point-in-polygon tests against `cities.json`, falling back to `counties.json`. Places with a section in `rules.html` (`ruleCities`, `ruleAnchors`) show a link such as "City of Carlsbad RC Aircraft Rules"; others show the place name.
 - **FAA Airspace Restrictions.** Every feature from `air.json` containing the point.
 - **Ground Access.** Every PAD-US unit from `land.json` containing the point.
-- **Actions.** Add Pin or Remove Pin. An "Open in Google Maps" link sits next to the coordinates at the top.
+- **Actions.** Add Pin or Remove Pin. "Google Earth" and "Google Maps" links sit next to the coordinates at the top. The Earth link is `earth.google.com/web/@lat,lng,<ground m>a,1200d,35y,<wind>h,70t,0r`, a 3D camera 1.2 km from the point, tilted 70° and facing the Wind from direction.
 
 The map is created with `closePopupOnClick: false` and popups have no close button. `tapSpot()` closes an open popup on the next map or pin click instead of opening another, so every other click opens one.
 
