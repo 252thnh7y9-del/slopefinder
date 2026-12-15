@@ -111,6 +111,13 @@ fetch('land.json',{signal:AbortSignal.timeout(20000)}).then(r=>r.json()).then(da
  $('access').onchange()
 }).catch(()=>{$('key').textContent='Access unavailable. Reload to retry.'})
 $('access').onchange=()=>{if(land)$('access').checked?land.addTo(map):land.remove()}
+// California state border (coast and Mexico border), always shown.
+const statePane=map.createPane('statePane')
+statePane.style.zIndex=422
+statePane.style.pointerEvents='none'
+fetch('state.json',{signal:AbortSignal.timeout(15000)}).then(r=>r.json()).then(data=>{
+ L.geoJSON(data,{pane:'statePane',interactive:false,style:{color:'#000',weight:2,opacity:1}}).addTo(map)
+}).catch(()=>{})
 const cityPane=map.createPane('cityPane')
 cityPane.style.zIndex=420
 cityPane.style.pointerEvents='none'

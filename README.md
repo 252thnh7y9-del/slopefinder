@@ -46,3 +46,11 @@ python3 counties.py /tmp/county/tl_2025_us_county.shp
 `rules.md` is the public copy of the RC aircraft rules notes (`aircraftrules.md`), linked from the sidebar. After editing it, rebuild `dist/rules.html` with `pip install markdown` and `python3 rules.py`.
 
 Publishing: the GitHub Pages workflow runs `npm ci` and `npm run build`, which copies `dist` to `_site`, minifies every script that `index.html` loads with esbuild and renames each one with a hash of its contents (for example `app.944b23287d.js`), so browsers always fetch changed code. Edit the readable files in `dist`; `_site` is generated and not committed. To check a build locally: `npm ci && npm run build && python3 -m http.server 8000 -d _site`.
+
+The California state border (`dist/state.json`) is the 2025 TIGER/Line Pacific coastline plus the California–Mexico land border from the 2025 TIGER/Line state boundary, clipped to the map's pannable area and simplified to about 4 m. Rebuild with:
+```
+curl -fsSL https://www2.census.gov/geo/tiger/TIGER2025/COASTLINE/tl_2025_us_coastline.zip -o /tmp/coast.zip
+curl -fsSL https://www2.census.gov/geo/tiger/TIGER2025/STATE/tl_2025_us_state.zip -o /tmp/state.zip
+unzip -o /tmp/coast.zip -d /tmp/state && unzip -o /tmp/state.zip -d /tmp/state
+python3 state.py /tmp/state/tl_2025_us_coastline.shp /tmp/state/tl_2025_us_state.shp
+```
