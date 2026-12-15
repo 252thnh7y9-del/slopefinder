@@ -42,7 +42,6 @@ function setupAir(){
  const toggle=$('air'),note=$('airNote')
  let group,state='Loading FAA map…'
  function sync(){
-  $('airKey').hidden=!toggle.checked
   if(group)toggle.checked?group.addTo(map):group.remove()
  }
  toggle.onchange=()=>{sync();if(blockers.length)refresh()}

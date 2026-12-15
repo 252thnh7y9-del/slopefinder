@@ -108,7 +108,7 @@ fetch('land.json',{signal:AbortSignal.timeout(20000)}).then(r=>r.json()).then(da
  land=L.geoJSON(data,{interactive:false,style:f=>({color:({OA:'#0058cd',RA:'#9820cc',XA:'#171722'})[f.properties.Pub_Access]||'#888',weight:1.4,fillOpacity:.16}),onEachFeature:(f,l)=>areas.push(l)})
  $('access').onchange()
 }).catch(()=>{$('key').textContent='Access unavailable. Reload to retry.'})
-$('access').onchange=()=>{$('key').hidden=!$('access').checked;if(land)$('access').checked?land.addTo(map):land.remove()}
+$('access').onchange=()=>{if(land)$('access').checked?land.addTo(map):land.remove()}
 const cityPane=map.createPane('cityPane')
 cityPane.style.zIndex=420
 cityPane.style.pointerEvents='none'
