@@ -42,10 +42,10 @@ L.control.scale().addTo(map)
 map.attributionControl.setPrefix('Leaflet · USGS 3DEP / PAD-US')
 const cache=new Map()
 function report(){
- // Only shown while loading or analyzing, or when terrain is missing.
- $('status').innerHTML=failed?'Missing terrain. <button onclick="location.reload()">Retry</button>':grid.isLoading()?'Analyzing…':''
+ // Only shown on first load or when terrain is missing; recalculating shows nothing so the sidebar never shifts.
+ $('status').innerHTML=failed?'Missing terrain. <button onclick="location.reload()">Retry</button>':''
 }
-function refresh(){map.closePopup();clearTimeout(timer);$('status').textContent='Analyzing…';timer=setTimeout(()=>grid.redraw(),180)}
+function refresh(){map.closePopup();clearTimeout(timer);timer=setTimeout(()=>grid.redraw(),180)}
 $('only').onchange=refresh
 const grid=new (L.GridLayer.extend({createTile(c,done){
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d'),name=[c.z,c.x,c.y].join('-')+'.png'

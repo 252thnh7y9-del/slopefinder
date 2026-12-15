@@ -85,7 +85,7 @@ The finished `ImageData` is written to the tile canvas and handed back to Leafle
 
 ## 6. Redrawing when settings change
 
-Slider input, the wind buttons (the one nearest the slider value is highlighted; scoring uses the exact slider value), **Full matches only**, the base map selector and the FAA checkbox call `refresh()`. It closes any popup, shows "Analyzing…" and, after a 180 ms debounce, calls `grid.redraw()`. Every visible tile repaints from cached heights, with no new downloads. The status box returns to the grid spacing once `grid.isLoading()` is false.
+Slider input, the wind buttons (the one nearest the slider value is highlighted; scoring uses the exact slider value), **Full matches only**, the base map selector and the FAA checkbox call `refresh()`. It closes any popup and, after a 180 ms debounce, calls `grid.redraw()`. Every visible tile repaints from cached heights, with no new downloads.
 
 ## 7. The location popup
 
