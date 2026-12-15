@@ -8,22 +8,30 @@ function containsAir(feature,point){
  const g=feature.geometry
  return (g.type==='Polygon'?[g.coordinates]:g.coordinates).some(poly=>poly.filter(r=>inside(r,point.lng,point.lat)).length%2)
 }
-// 0 ft AGL facility grid cells as [west,south,east,north]; slopes inside score zero while the FAA layer is on.
-let zeroBoxes=[]
-function zeroCell(lat,lng){
- return $('air').checked&&zeroBoxes.some(([w,s,e,n])=>lng>=w&&lng<=e&&lat>=s&&lat<=n)
+// 0 ft AGL grid cells and security zones; slopes inside score zero while the FAA layer is on.
+let blockers=[]
+const blockerNames={zero:'FAA 0 ft grid',security:'FAA security zone'}
+function blockedBy(l){
+ if(!$('air').checked)return ''
+ const hit=blockers.find(b=>l.lng>=b.box[0]&&l.lng<=b.box[2]&&l.lat>=b.box[1]&&l.lat<=b.box[3]&&containsAir(b.feature,l))
+ return hit?blockerNames[hit.feature.properties.kind]:''
 }
-function zeroMask(c){
- if(!$('air').checked)return null
- let mask=null
- const x0=c.x*256,y0=c.y*256
- for(const [w,s,e,n] of zeroBoxes){
-  const a=map.project([n,w],c.z),b=map.project([s,e],c.z)
-  const l=Math.max(0,Math.round(a.x-x0)),r=Math.min(256,Math.round(b.x-x0)),t=Math.max(0,Math.round(a.y-y0)),u=Math.min(256,Math.round(b.y-y0))
-  if(l>=r||t>=u)continue
-  mask=mask||new Uint8Array(65536)
-  for(let y=t;y<u;y++)mask.fill(1,y*256+l,y*256+r)
+function blockMask(c){
+ if(!$('air').checked||!blockers.length)return null
+ const x0=c.x*256,y0=c.y*256,nw=map.unproject([x0,y0],c.z),se=map.unproject([x0+256,y0+256],c.z)
+ const hits=blockers.filter(b=>b.box[0]<=se.lng&&b.box[2]>=nw.lng&&b.box[1]<=nw.lat&&b.box[3]>=se.lat)
+ if(!hits.length)return null
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
+ canvas.width=canvas.height=256
+ for(const {feature:{geometry:g}} of hits){
+  ctx.beginPath()
+  for(const poly of g.type==='Polygon'?[g.coordinates]:g.coordinates)for(const ring of poly)ring.forEach(([lng,lat],i)=>{
+   const q=map.project([lat,lng],c.z);ctx[i?'lineTo':'moveTo'](q.x-x0,q.y-y0)
+  })
+  ctx.fill('evenodd')
  }
+ const alpha=ctx.getImageData(0,0,256,256).data,mask=new Uint8Array(65536)
+ for(let i=0;i<65536;i++)mask[i]=alpha[i*4+3]>127
  return mask
 }
 function setupAir(){
@@ -37,17 +45,17 @@ function setupAir(){
   $('airKey').hidden=!toggle.checked
   if(group)toggle.checked?group.addTo(map):group.remove()
  }
- toggle.onchange=()=>{sync();if(zeroBoxes.length)refresh()}
+ toggle.onchange=()=>{sync();if(blockers.length)refresh()}
  sync()
  fetch('air.json',{signal:AbortSignal.timeout(15000)}).then(r=>r.json()).then(data=>{
   if(!data.features?.length)throw Error()
   group=L.geoJSON(data,{renderer,interactive:false,style:f=>airStyles[f.properties.kind]})
-  zeroBoxes=data.features.filter(f=>f.properties.kind==='zero').map(f=>{
-   const r=f.geometry.coordinates[0],xs=r.map(p=>p[0]),ys=r.map(p=>p[1])
-   return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]
-  })
+  blockers=data.features.filter(f=>blockerNames[f.properties.kind]).map(feature=>{
+   const g=feature.geometry,pts=(g.type==='Polygon'?[g.coordinates]:g.coordinates).flat(2),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1])
+   return {feature,box:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]}
+  }).sort((a,b)=>(b.feature.properties.kind==='security')-(a.feature.properties.kind==='security'))
   sync()
-  if(zeroBoxes.length)refresh()
+  if(blockers.length)refresh()
   note.textContent=state=''
  }).catch(()=>{note.textContent=state='FAA layer unavailable. Reload to retry.'})
  return (point,div)=>{

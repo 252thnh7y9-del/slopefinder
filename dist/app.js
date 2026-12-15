@@ -50,7 +50,7 @@ const grid=new (L.GridLayer.extend({createTile(c,done){
  canvas.width=canvas.height=256
  let d=40075016.69/256/2**c.z/Math.cosh(Math.PI*(1-2*(c.y+.5)/2**c.z)),o=options(w,d)
  function paint(h){
- let pixels=ctx.createImageData(256,256),p=pixels.data,sat=$('base').value==='sat',zero=zeroMask(c)
+ let pixels=ctx.createImageData(256,256),p=pixels.data,sat=$('base').value==='sat',zero=blockMask(c)
  for(let y=0,j=0;y<256;y++)for(let x=0;x<256;x++,j+=4){
  let i=(y+44)*344+x+44,v=assess(h,i,d,o)
  if(!v)continue
@@ -164,9 +164,9 @@ function inside(r,x,y){
 const inspectAir=setupAir()
 map.on('click',({latlng:l})=>{
  let z=Math.max(10,Math.min(12,map.getZoom())),p=map.project(l,z).floor(),x=p.x>>8,y=p.y>>8,h=cache.get([z,x,y].join('-')+'.png'),d=40075016.69/256/2**z/Math.cosh(Math.PI*(1-2*(y+.5)/2**z))
- let v=h&&assess(h,(p.y%256+44)*344+p.x%256+44,d,options(w,d)),div=document.createElement('div'),zero=v&&zeroCell(l.lat,l.lng)
+ let v=h&&assess(h,(p.y%256+44)*344+p.x%256+44,d,options(w,d)),div=document.createElement('div'),zero=v&&blockedBy(l)
  if(zero)v.score=0
- div.innerHTML='<b>'+l.lat.toFixed(5)+', '+l.lng.toFixed(5)+'</b><br>'+(v?'Score '+Math.floor(v.score*100)+'%'+(zero?' (FAA 0 ft grid)':'')+' · '+Math.round(v.a)+' ft elevation<br>Slope '+v.slope.toFixed(1)+'° · Aspect '+(v.slope?Math.round(v.aspect)%360+'°':'—')+'<br>Windward relief '+Math.round(v.r)+' ft':'Terrain unavailable')+'<hr>'
+ div.innerHTML='<b>'+l.lat.toFixed(5)+', '+l.lng.toFixed(5)+'</b><br>'+(v?'Score '+Math.floor(v.score*100)+'%'+(zero?' ('+zero+')':'')+' · '+Math.round(v.a)+' ft elevation<br>Slope '+v.slope.toFixed(1)+'° · Aspect '+(v.slope?Math.round(v.aspect)%360+'°':'—')+'<br>Windward relief '+Math.round(v.r)+' ft':'Terrain unavailable')+'<hr>'
  inspectCity(l,div)
  inspectAir(l,div)
  let hits=new Set()
