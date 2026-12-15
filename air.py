@@ -32,6 +32,8 @@ for f in read('Special_Use_Airspace'):
 for f in read('DoD_Mar_13'):
  p=f['properties']
  assert p['Floor']=='Surface' and p['Ceiling']=="400' AGL"
+ # Leave out the offshore territorial waters boundary far out to sea.
+ if (p['Base'] or p['Facility'] or '').startswith('US Territorial Waters Boundaries'):continue
  add(f,'security',(p['Base'] or p['Facility'] or 'National security area')+' · UAS flight prohibited from surface to 400 ft AGL unless specifically authorized.')
 json.dump(dict(type='FeatureCollection',features=out),open('dist/air.json','w'),separators=(',',':'))
 from collections import Counter
