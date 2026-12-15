@@ -73,9 +73,9 @@ For each of the 256 × 256 visible pixels (offset by the 44-pixel border):
 
 1. **Hillshade.** `b = 198 + 85 × (e − n) / √(1 + e² + n²)`, a gray level lit from the northwest.
 2. **Contours.** If the 100 m elevation band differs from the pixel to the left or above, `b` is darkened by 22%.
-3. **Water and flat ground.** Points at or below sea level with zero slope are left transparent.
+3. **Water.** Points at or below sea level with zero slope are left transparent. Flat ground above sea level is colored red like any other 0% score.
 4. **FAA override.** When the FAA layer is on, `blockMask()` in `air.js` rasterizes every FAA security zone and 0 ft AGL facility grid cell touching the tile onto a 256 × 256 mask. Masked points get a score of 0.
-5. **Visibility.** The score color is hidden (`t = 0`) for flat ground, and for anything below 100% when **Full matches only** is checked.
+5. **Visibility.** The score color is hidden (`t = 0`) for anything below 100% when **Full matches only** is checked.
 6. **Color.** The score maps onto a red → yellow → green ramp.
 7. **Blend.**
    - Topo maps: `pixel = shade × (1 − t) + color × t`, opaque, where `t` is the overlay opacity.

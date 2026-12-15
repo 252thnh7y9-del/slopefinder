@@ -59,7 +59,7 @@ const grid=new (L.GridLayer.extend({createTile(c,done){
  let b=198+85*(e-n)/Math.hypot(1,e,n),t=o.opacity/100
  if(Math.floor(h[i]/100)!==Math.floor(h[i-1]/100)||Math.floor(h[i]/100)!==Math.floor(h[i-344]/100))b*=.78
  if(h[i]<=0&&v.slope===0)continue
- if(($('only').checked&&s<1)||!v.slope)t=0
+ if($('only').checked&&s<1)t=0
  let k=Math.min(1,s*2),g=s===1?1:Math.min(.77,Math.max(0,s*2-1))
  if(sat){p[j]=224+31*k-255*g;p[j+1]=63+141*k-51*g;p[j+2]=53+36*g;p[j+3]=255*t;continue}
  p[j]=b*(1-t)+t*(224+31*k-255*g)
