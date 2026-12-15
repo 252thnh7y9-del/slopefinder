@@ -165,7 +165,7 @@ function showSpot(l,pin){
  let z=Math.max(10,Math.min(12,map.getZoom())),p=map.project(l,z).floor(),x=p.x>>8,y=p.y>>8,h=cache.get([z,x,y].join('-')+'.png'),d=40075016.69/256/2**z/Math.cosh(Math.PI*(1-2*(y+.5)/2**z))
  let v=h&&assess(h,(p.y%256+44)*344+p.x%256+44,d,options(w,d)),div=document.createElement('div'),zero=v&&blockedBy(l)
  if(zero)v.score=0
- div.innerHTML='<b>'+l.lat.toFixed(5)+', '+l.lng.toFixed(5)+'</b><br>'+(v?'Score '+Math.floor(v.score*100)+'%'+(zero?' ('+zero+')':'')+' · '+Math.round(v.a)+' ft elevation<br>Slope '+v.slope.toFixed(1)+'° · Aspect '+(v.slope?Math.round(v.aspect)%360+'°':'—')+'<br>Windward relief '+Math.round(v.r)+' ft':'Terrain unavailable')+'<hr>'
+ div.innerHTML='<b>'+l.lat.toFixed(5)+', '+l.lng.toFixed(5)+'</b><a class=gmaps target="_blank" rel="noopener" href="https://maps.google.com/?q='+l.lat+','+l.lng+'">Open in Google Maps</a><br>'+(v?'Score '+Math.floor(v.score*100)+'%'+(zero?' ('+zero+')':'')+' · '+Math.round(v.a)+' ft elevation<br>Slope '+v.slope.toFixed(1)+'° · Aspect '+(v.slope?Math.round(v.aspect)%360+'°':'—')+'<br>Windward relief '+Math.round(v.r)+' ft':'Terrain unavailable')+'<hr>'
  inspectCity(l,div)
  inspectAir(l,div)
  let hits=new Set()
@@ -175,18 +175,22 @@ function showSpot(l,pin){
  }
  div.insertAdjacentHTML('beforeend','<hr><b>Ground Access</b>')
  for(let s of hits.size?hits:['Access unknown']){let line=document.createElement('div');line.textContent=s;div.append(line)}
- div.insertAdjacentHTML('beforeend','<hr><b>Actions</b><div class=actions><a class=action target="_blank" rel="noopener" href="https://maps.google.com/?q='+l.lat+','+l.lng+'">View Location in Google Maps</a></div>')
+ div.insertAdjacentHTML('beforeend','<hr><b>Actions</b><div class=actions></div>')
  const button=document.createElement('button')
  button.className='action';button.textContent=pin?'Remove Pin':'Add Pin'
  button.onclick=()=>{if(pin){removePin(pin);map.closePopup()}else showSpot(l,addPin(l,true))}
  div.lastChild.append(button)
- popup=L.popup({maxHeight:230,closeButton:false,offset:pin?[0,-26]:[0,7]}).setLatLng(l).setContent(div).openOn(map)
+ // Tall enough for most points without scrolling, but never taller than the map leaves room for.
+ popup=L.popup({maxHeight:Math.max(200,Math.min(420,map.getSize().y-70)),closeButton:false,offset:pin?[0,-26]:[0,7]}).setLatLng(l).setContent(div).openOn(map)
 }
 // A click with a popup open only closes it; the next click opens a new one.
 let popup
 const popupOpen=()=>popup&&map.hasLayer(popup)
 function tapSpot(l,pin){if(popupOpen())map.closePopup();else showSpot(l,pin)}
 map.on('click',({latlng:l})=>tapSpot(l))
+// The score legend floats over the map, so hide it while a popup is open.
+map.on('popupopen',()=>document.querySelector('footer').hidden=true)
+map.on('popupclose',()=>document.querySelector('footer').hidden=false)
 // Pinned locations, kept in this browser's localStorage.
 const pins=[],pinIcon=L.divIcon({className:'',iconSize:[24,32],iconAnchor:[12,32],html:'<svg width=24 height=32 viewBox="0 0 24 32"><path d="M12 31C12 31 2 18.5 2 11.5a10 10 0 0 1 20 0C22 18.5 12 31 12 31z" fill="#1d4ed8" stroke="white" stroke-width="2"/><circle cx=12 cy=11.5 r=4 fill="white"/></svg>'})
 function savePins(){try{localStorage.setItem('slopeFinderPins',JSON.stringify(pins.map(m=>{const l=m.getLatLng();return [+l.lat.toFixed(6),+l.lng.toFixed(6)]})))}catch(e){}}
