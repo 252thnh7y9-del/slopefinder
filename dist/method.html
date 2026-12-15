@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Terrain data &amp; method · Slope Finder</title>
+<style>
+body{margin:0;font:16px/1.6 system-ui;color:#172e2c;background:#fafaf5}
+main{max-width:760px;margin:0 auto;padding:24px 20px 60px}
+h1{letter-spacing:-1px;font-size:30px;line-height:1.2;margin:16px 0 8px}
+h2{font-size:22px;margin:36px 0 8px;padding-top:16px;border-top:1px solid #ccd7cf}
+h3{font-size:18px;margin:24px 0 6px}
+a{color:#066555}li{margin:6px 0}
+.back{display:inline-block;font-weight:bold;text-decoration:none}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}
+th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid #ccd7cf}
+th{background:#e2eee6}
+.ramp{height:10px;border-radius:6px;background:linear-gradient(90deg,#dc4036,#ffcc33,#009959);margin:10px 0 2px}
+.ramp+div{display:flex;justify-content:space-between;font-size:14px}
+.note{background:#e2eee6;padding:12px 14px;border-radius:8px}
+</style>
+<main><a class=back href="./">← Back to Slope Finder</a>
+<h1>Terrain data &amp; method</h1>
+<p>How Slope Finder scores terrain for slope soaring, where each map layer comes from, and what the map cannot tell you.</p>
+<p class=note><b>Planning aid only.</b> A high score means the shape of the ground fits your settings. It says nothing about wind on the day, vegetation, launch and landing space, land access or airspace permission. Check the <a href="rules.html">RC aircraft rules</a>, <a href="https://www.faa.gov/uas/getting_started/b4ufly" target="_blank" rel="noopener">B4UFLY</a> and <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">FAA TFRs</a> before flying.</p>
+
+<h2 id=overview>What the map shows</h2>
+<p>Slope soaring needs wind blowing up a slope. Slope Finder looks for <b>windward slopes</b>: ground that faces into the wind, is steep enough to deflect air upward, and stands well above the terrain in front of it. Every point of the elevation grid gets a score from 0% to 100% for the current slider settings, and the map colors it from red to green.</p>
+<div class=ramp></div><div><span>0% · Poor</span><span>50% · Marginal</span><b>100% · Full match</b></div>
+<p>Scores are recalculated in your browser every time a slider moves. Nothing is sent to a server.</p>
+
+<h2 id=scoring>How a spot is scored</h2>
+<p>Each point gets three factors between 0 and 1. The score is the three multiplied together, so a spot must do well on all of them to be a full match. Flat ground always scores zero.</p>
+
+<h3>1. Direction factor</h3>
+<p>The <b>aspect</b> is the compass direction the ground faces downhill. It is estimated with central differences: the elevation of the neighbors to the east and west gives the east–west gradient, and the neighbors to the north and south give the north–south gradient. The downhill direction follows from those two gradients.</p>
+<p>The aspect is compared with the <b>Wind from</b> direction. If the difference is within the <b>Aspect tolerance</b>, the factor is 1. Beyond it, the factor falls in a straight line to 0 at 45° past the tolerance.</p>
+<p><i>Example:</i> wind from 270° (west) with a 35° tolerance. Slopes facing 235°–305° score 1. A slope facing 200° is 70° off, 35° past the tolerance, and scores 1 − 35/45 ≈ 0.22.</p>
+
+<h3>2. Slope factor</h3>
+<p>The <b>slope</b> is the steepness of the ground in degrees, from the same two gradients. Between <b>Minimum slope</b> and <b>Maximum slope</b> the factor is 1. Outside that range it falls in a straight line to 0 at 15° beyond the limit. The two sliders push each other if they cross.</p>
+
+<h3>3. Relief factor</h3>
+<p>From each point the map steps upwind, one grid cell at a time, out to the <b>Windward distance</b>. At each step it reads the terrain height (interpolated between grid points) and records how far the starting point is above it. The largest of those drops is the <b>windward relief</b>.</p>
+<p>The factor is the relief divided by the <b>Minimum relief</b>, capped at 1. Half the minimum gives 0.5. Trees, buildings and other obstructions are not part of the elevation data and are ignored.</p>
+
+<h3>Combining and display</h3>
+<ul>
+<li><b>Score</b> = direction × slope × relief. The color ramp runs red (0%) through yellow (50%) to green (100%).</li>
+<li><b>Full matches only</b> hides everything below 100%.</li>
+<li><b>FAA overrides.</b> With the FAA layer on, every point inside an FAA security zone or a 0 ft AGL facility grid cell is scored 0% and drawn red. The popup names the reason. Restricted areas do not change scores because they are not always active.</li>
+<li><b>Overlay opacity</b> controls only how strongly the colors are drawn. It never changes a score.</li>
+</ul>
+
+<h2 id=elevation>Elevation data</h2>
+<table>
+<tr><th>Source</th><td>USGS 3D Elevation Program (3DEP), 1 arc-second seamless DEM (about 30 m), downloaded December 12, 2026</td></tr>
+<tr><th>Tiles used</th><td>n33w116, n33w117, n33w118, n34w116, n34w117, n34w118</td></tr>
+<tr><th>Coverage</th><td>32.50°–33.56° N, 117.61°–115.96° W. Missing data is transparent.</td></tr>
+<tr><th>Datum</th><td>NAD83, heights in meters. Shown in feet in the app.</td></tr>
+</table>
+<h3>Processing</h3>
+<ul>
+<li>The DEM was resampled with bilinear interpolation to Web Mercator map tiles at zoom levels 10, 11 and 12.</li>
+<li>Each 256-pixel tile carries a 44-pixel buffer on every side, so slopes and upwind relief can be calculated at tile edges without visible seams.</li>
+<li>Heights are stored in PNG images to the nearest half meter.</li>
+<li>Distances are corrected for the Web Mercator scale at the center of each tile.</li>
+</ul>
+<h3>Resolution and zoom</h3>
+<p>The status box shows the grid spacing in use, about 128 m at zoom 10, 64 m at zoom 11 and 32 m at zoom 12. Zoomed out, small ridges and short steep faces are averaged away, so <b>zoom in to level 12 or beyond for the most detailed scores</b>. Beyond level 12 the map enlarges the level 12 grid; it adds no new detail. Even at full detail, the roughly 30 m source data smooths small cliffs, rock outcrops and road cuts, so real slopes can be steeper than shown.</p>
+
+<h2 id=basemaps>Base maps</h2>
+<ul>
+<li><b>Topo maps</b> draws shaded relief, lit from the northwest, with a contour line every 100 m of elevation. Both come from the same elevation grid, and the score colors are blended on top.</li>
+<li><b>Satellite</b> uses <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a> imagery (USGSImageryOnly), loaded live from basemap.nationalmap.gov. The score colors are drawn over the imagery with the overlay opacity as transparency. Imagery dates vary by area, and the layer depends on that service being available.</li>
+</ul>
+
+<h2 id=layers>Map layers</h2>
+<h3>Major roads and local streets</h3>
+<p>U.S. Census Bureau TIGER/Line 2025. Major roads are California primary and secondary roads, with San Diego County street names matched onto county routes; interstate and state highway numbers stay visible. Zoom in for secondary roads. Local streets are San Diego County local neighborhood roads, rural roads and city streets (feature class S1400). At zoom 12 only streets at least 1 km long are drawn, and from zoom 13 all of them; longer streets get labels first. A mapped road can be private, gated or closed.</p>
+<h3>Land access &amp; managers</h3>
+<p>USGS Protected Areas Database (PAD-US), public access query of December 12, 2026, with simplified boundaries. Colors show the access category: blue open, purple restricted, black closed, gray unknown. Tap the map to list every overlapping manager and unit. Public access to land does not grant permission to fly RC aircraft from it.</p>
+<h3>City boundaries and counties</h3>
+<p>City outlines are the 21 incorporated cities from the 2025 Census TIGER/Line California places file that touch the map: all 18 in San Diego County plus Temecula, Murrieta and San Clemente. They are simplified to about 4 m. The popup uses them, and 2025 TIGER/Line county boundaries for unincorporated land, to fill the Government Code Restrictions section. Unincorporated communities such as Ramona, Alpine or Rancho Santa Fe show their county.</p>
+<h3>City and community labels</h3>
+<p>Census TIGER/Line 2025 California place internal points, plus a few local reference points. Zoom in for more names.</p>
+<h3>FAA flight restrictions &amp; airports</h3>
+<p>Snapshot of December 12, 2026 from the FAA's public ArcGIS services. It contains:</p>
+<ul>
+<li><b>National security UAS flight restrictions</b> (61 features), such as MCAS Miramar, Camp Pendleton, the Navy bases and the border crossings. UAS flight is prohibited from the surface to 400 ft AGL unless specifically authorized.</li>
+<li><b>Restricted areas from the surface</b> (3 features: R-2503A, R-2503B and R-2510A). Restricted only when active; check status and permission.</li>
+<li><b><a href="https://www.faa.gov/uas/commercial_operators/uas_facility_maps" target="_blank" rel="noopener">UAS Facility Map</a> grids</b> (2,247 cells, effective November 26, 2026). The value is the maximum altitude in feet AGL the FAA may authorize near an airport. A 0 ft cell needs further FAA review. Grids approximate airport areas. They are not exact controlled airspace boundaries and are not permission to fly.</li>
+</ul>
+<p>Temporary flight restrictions, NOTAMs, activation schedules and other airspace classes are not shown. Coverage is limited to the U.S. part of the map.</p>
+
+<h2 id=popup>The location popup</h2>
+<p>Tap anywhere on the map to see:</p>
+<ul>
+<li><b>Coordinates</b>, the <b>score</b>, <b>elevation</b>, <b>slope</b>, <b>aspect</b> and <b>windward relief</b> at that point, using the elevation tile currently loaded for your zoom level.</li>
+<li><b>Government Code Restrictions</b>: the city, or the county if unincorporated, any known city rule, and a link to that place's section of the <a href="rules.html">RC aircraft rules</a>.</li>
+<li><b>FAA airspace</b>: every FAA feature at that point.</li>
+<li><b>Ground access</b>: PAD-US managers and access categories.</li>
+<li>A link to view the location in Google Maps, and a <b>Pin location</b> button.</li>
+</ul>
+
+<h2 id=saved>Saved settings and pins</h2>
+<p>Your slider positions, checkboxes, base map, map position and pinned locations are saved in your browser's local storage, so they return when you reload the page. They stay on this device and browser only and are never uploaded. Clearing your browser's site data resets them to the defaults. A pin's popup is recalculated with the current settings each time you open it.</p>
+
+<h2 id=limits>Limitations</h2>
+<ul>
+<li>The score uses terrain shape only. It does not know the real wind, which is bent and blocked by nearby ridges, or thermal and sea breeze effects.</li>
+<li>Vegetation, buildings, power lines, fences and other obstacles are not considered, in the score or the relief.</li>
+<li>Steep faces can produce turbulent rotor behind or below the edge. A full match is not a safety rating.</li>
+<li>Elevation, boundaries and roads are simplified and dated. Land ownership, access and airspace change. Always confirm on site and with the responsible agencies.</li>
+</ul>
+
+<h2 id=sources>Sources</h2>
+<table>
+<tr><th>Layer</th><th>Source</th><th>Date</th></tr>
+<tr><td>Elevation</td><td><a href="https://www.usgs.gov/3d-elevation-program" target="_blank" rel="noopener">USGS 3DEP</a> 1 arc-second DEM</td><td>Dec 12, 2026</td></tr>
+<tr><td>Satellite imagery</td><td><a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a></td><td>Live service</td></tr>
+<tr><td>Roads, streets, places, cities, counties</td><td><a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html" target="_blank" rel="noopener">U.S. Census Bureau TIGER/Line</a></td><td>2025</td></tr>
+<tr><td>Land access</td><td><a href="https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-data-overview" target="_blank" rel="noopener">USGS PAD-US</a></td><td>Dec 12, 2026</td></tr>
+<tr><td>FAA restrictions and grids</td><td><a href="https://www.faa.gov/uas/commercial_operators/uas_facility_maps" target="_blank" rel="noopener">FAA UAS data</a></td><td>Dec 12, 2026 (grids effective Nov 26, 2026)</td></tr>
+<tr><td>Map display</td><td><a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a></td><td></td></tr>
+</table>
+</main></html>
