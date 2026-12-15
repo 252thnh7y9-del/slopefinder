@@ -114,6 +114,9 @@ function within(group,l){
  })
  return names
 }
+// Places with a section on rules.html.
+const ruleAnchors={'San Diego County':'san-diego-county-government'}
+const ruleCities=['Carlsbad','Chula Vista','Coronado','Del Mar','El Cajon','Encinitas','Escondido','Imperial Beach','La Mesa','Lemon Grove','National City','Oceanside','Poway','San Diego','San Marcos','Santee','Solana Beach','Vista']
 function inspectCity(l,div){
  let names=within(cities,l)
  if(!names.length)names=within(counties,l)
@@ -125,6 +128,8 @@ function inspectCity(l,div){
   city.textContent=name
   section.append(city)
   if(cityRules[name])section.insertAdjacentHTML('beforeend','<div style="color:#000">'+cityRules[name]+'</div>')
+  const anchor=ruleAnchors[name]||(ruleCities.includes(name)&&name.toLowerCase().replace(/[^a-z0-9]+/g,'-'))
+  if(anchor)section.insertAdjacentHTML('beforeend','<div><a href="rules.html#'+anchor+'" target="_blank" rel="noopener">Local RC aircraft rules</a></div>')
  }
  div.append(section,document.createElement('hr'))
 }

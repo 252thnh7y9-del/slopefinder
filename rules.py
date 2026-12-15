@@ -2,6 +2,9 @@
 import markdown,re
 body=markdown.markdown(open('rules.md').read())
 body=re.sub(r'<a href="(https?:[^"]+)"',r'<a href="\1" target="_blank" rel="noopener"',body)
+# Heading ids such as #carlsbad and #san-diego-county-government let the map popup link to a section.
+slug=lambda t:re.sub(r'[^a-z0-9]+','-',re.sub(r'^\d+\.\s*','',t).lower()).strip('-')
+body=re.sub(r'<(h[23])>([^<]*)</h[23]>',lambda m:'<%s id="%s">%s</%s>'%(m[1],slug(m[2]),m[2],m[1]),body)
 page='''<!doctype html>
 <html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>RC aircraft rules · Slope Finder</title>
