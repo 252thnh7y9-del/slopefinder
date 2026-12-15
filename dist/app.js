@@ -19,6 +19,8 @@ $('controls').addEventListener('click',e=>{
 })
 // No maximum slope: 90° means steep ground is never penalized.
 w.high=90
+// Index of the compass button (N, NE … NW) closest to the wind slider; scoring uses the exact slider value.
+const nearestWind=()=>Math.round(w.wind/45)%8
 for(let [id,title,min,max,val,unit,step] of [['wind','Wind from',0,359,270,'°'],['tol','Aspect tolerance',0,90,35,'°'],['height','Minimum relief',10,800,150,' ft',10],['low','Minimum slope',1,60,20,'°'],['range','Windward distance',300,3600,1500,' ft',100],['opacity','Overlay opacity',0,100,65,'%']]){
  if(Number.isFinite(saved[id])&&saved[id]>=min&&saved[id]<=max)val=saved[id]
  w[id]=val
@@ -26,12 +28,12 @@ for(let [id,title,min,max,val,unit,step] of [['wind','Wind from',0,359,270,'°']
  $(id).oninput=()=>{
  w[id]=+$(id).value
  $('o'+id).textContent=w[id]+unit
- document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('on',w.wind===i*45))
+ document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('on',nearestWind()===i))
  refresh()
  }
  if(id==='wind'){
  let nav=document.createElement('nav');$('controls').append(nav)
- 'N NE E SE S SW W NW'.split(' ').forEach((s,i)=>{let b=document.createElement('button');b.textContent=s;b.className=w.wind===i*45?'on':'';b.onclick=()=>{$('wind').value=i*45;$('wind').oninput()};nav.append(b)})
+ 'N NE E SE S SW W NW'.split(' ').forEach((s,i)=>{let b=document.createElement('button');b.textContent=s;b.className=nearestWind()===i?'on':'';b.onclick=()=>{$('wind').value=i*45;$('wind').oninput()};nav.append(b)})
  }
 }
 const map=L.map('map',{minZoom:7,maxZoom:16,maxBounds:bounds.pad(.35),preferCanvas:true,closePopupOnClick:false}).fitBounds(bounds)
@@ -40,8 +42,8 @@ L.control.scale().addTo(map)
 map.attributionControl.setPrefix('Leaflet · USGS 3DEP / PAD-US')
 const cache=new Map()
 function report(){
- let z=Math.max(10,Math.min(12,map.getZoom()))
- $('status').innerHTML=failed?'Missing terrain. <button onclick="location.reload()">Retry</button>':'~'+Math.round(131000/2**z)+' m grid · '+(grid.isLoading()?'Analyzing…':'Tap a slope to inspect')
+ // Only shown while loading or analyzing, or when terrain is missing.
+ $('status').innerHTML=failed?'Missing terrain. <button onclick="location.reload()">Retry</button>':grid.isLoading()?'Analyzing…':''
 }
 function refresh(){map.closePopup();clearTimeout(timer);$('status').textContent='Analyzing…';timer=setTimeout(()=>grid.redraw(),180)}
 $('only').onchange=refresh

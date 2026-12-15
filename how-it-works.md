@@ -26,7 +26,7 @@ prepare.py ──► dist/z-x-y.png (elevation tiles)
 - **Source.** USGS 3DEP 1 arc-second DEM (about 31 m north–south, 26 m east–west at 33° N). `prepare.py` resamples it with bilinear interpolation into Web Mercator tiles.
 - **Encoding.** Each pixel stores one height in two color channels: `value = red × 256 + green`. Heights in meters are `(value − 1000) / 2`, a half-meter precision. A value of 0 means no data.
 - **Buffer.** Each file is **344 × 344 pixels**: the 256 × 256 map tile plus a **44-pixel border** of neighboring terrain on every side. Slope needs each pixel's neighbors, and relief looks up to 3,600 ft upwind. At zoom 12 (about 32 m per pixel) the border is about 1.4 km, so every calculation stays inside one file and tile edges show no seams.
-- **Grid spacing in use.** About 128 m at zoom 10, 64 m at zoom 11 and 32 m at zoom 12. The status box shows the current value.
+- **Grid spacing in use.** About 128 m at zoom 10, 64 m at zoom 11 and 32 m at zoom 12.
 
 ## 2. Loading and caching
 
@@ -85,7 +85,7 @@ The finished `ImageData` is written to the tile canvas and handed back to Leafle
 
 ## 6. Redrawing when settings change
 
-Slider input, the wind buttons, **Full matches only**, the base map selector and the FAA checkbox call `refresh()`. It closes any popup, shows "Analyzing…" and, after a 180 ms debounce, calls `grid.redraw()`. Every visible tile repaints from cached heights, with no new downloads. The status box returns to the grid spacing once `grid.isLoading()` is false.
+Slider input, the wind buttons (the one nearest the slider value is highlighted; scoring uses the exact slider value), **Full matches only**, the base map selector and the FAA checkbox call `refresh()`. It closes any popup, shows "Analyzing…" and, after a 180 ms debounce, calls `grid.redraw()`. Every visible tile repaints from cached heights, with no new downloads. The status box returns to the grid spacing once `grid.isLoading()` is false.
 
 ## 7. The location popup
 
