@@ -262,7 +262,7 @@ function drawRoads(){
  if(locals.length){
   const paths=locals.map(r=>r.points),weight=1+(map.getZoom()-12)*.45
   for(const edge of [true,false])L.polyline(paths,{renderer:roadInk,interactive:false,
-   weight:weight+(edge?1.2:0),color:edge?'#535c5f':'#fff',opacity:edge?.65:.92}).addTo(lines)
+   weight:weight+(edge?1.2:0),color:edge?'#535c5f':'#fff',opacity:edge?.5:.7}).addTo(lines)
  }
  const z=map.getZoom(),limit=z<10?1:z<11?2:3
  const visible=($('roads').checked?routes:[]).filter(r=>r.rank<=limit&&map.getBounds().pad(.25).intersects(r.bounds))
@@ -286,6 +286,9 @@ function drawRoads(){
  metrics.font='600 12px system-ui'
  for(const {name,rank,points} of visible){
   if(!name||rank===3&&z<13||rank===2&&z<11)continue
+  // Major road names use the same halo style as street names, one size larger.
+  const font=rank===4?'600 12px/20px system-ui':'600 14px/20px system-ui'
+  metrics.font=font.replace('/20px','')
   const width=18+Math.ceil(metrics.measureText(name).width)
   const mid=Math.floor(points.length/2)
   for(let i=0;i<points.length;i++){
@@ -296,8 +299,7 @@ function drawRoads(){
     name===a.name&&Math.hypot(x-a.x,y-a.y)<260))continue
    const label=document.createElement('span')
    label.textContent=name
-   label.style.cssText='display:inline-block;white-space:nowrap;border:1px solid #fff;border-radius:6px;padding:1px 5px;box-shadow:0 1px 3px #0006;font:600 12px/16px system-ui;background:'+(rank===0?'#244f84;color:white':'#fffdf3;color:#223b37')
-   if(rank===4)label.style.cssText='white-space:nowrap;font:600 12px/20px system-ui;color:#203537;text-shadow:0 0 2px white,0 0 3px white,0 0 4px white,0 0 5px white'
+   label.style.cssText='white-space:nowrap;font:'+font+';color:#203537;text-shadow:0 0 2px white,0 0 3px white,0 0 4px white,0 0 5px white'
    L.marker(point,{interactive:false,keyboard:false,pane:'shadowPane',icon:L.divIcon({html:label,className:'route',iconSize:[width,20]})}).addTo(badges)
    used.push({x,y,width,name})
    break
