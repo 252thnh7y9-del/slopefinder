@@ -1,9 +1,27 @@
 const $=id=>document.getElementById(id),w={},bounds=L.latLngBounds([[32.5,-117.61],[33.56,-115.96]])
 let timer,land,areas=[],failed=false
+// Explanations shown by each slider's (i) button.
+const scoreNote='<p><b>How the score works:</b> each spot gets a direction, slope and relief factor from 0 to 1. The score is all three multiplied together, so a spot must do well on every one to be a full match. Flat ground always scores zero.</p>'
+const info={
+ wind:'<p>The compass direction the wind blows <b>from</b>: 0° north, 90° east, 180° south, 270° west. The buttons below set the eight main directions.</p><p>Slope Finder looks for windward slopes, the faces that point into this wind, where air is pushed upward. Each slope\'s facing direction is compared with this setting, and relief is measured looking toward this direction.</p>'+scoreNote,
+ tol:'<p>How far a slope\'s facing direction can differ from the wind direction and still count fully. The facing direction (aspect) is the compass direction the ground points downhill, estimated from the elevation data.</p><p>Within the tolerance the direction factor is 100%. Beyond it the factor falls steadily and reaches zero 45° past the limit. For example, with wind from 270° and a 35° tolerance, slopes facing 235°–305° score fully, and a slope facing 200° gets about 22%.</p><p>A larger tolerance finds more slopes, including ones the wind strikes at an angle.</p>'+scoreNote,
+ height:'<p>How far the ground must drop away in front of a spot, looking into the wind. From each spot the map steps upwind as far as the <b>Windward distance</b> and finds the greatest height of the spot above the terrain along that line.</p><p>Relief at or above this value gets full credit. Less relief scores proportionally, so half the minimum gives 50%. More relief usually means a taller, stronger band of lift. Trees, buildings and other obstructions are not considered.</p>'+scoreNote,
+ low:'<p>The gentlest slope that counts fully, in degrees. Slope is the steepness of the ground, calculated from the USGS elevation grid (about 30 m spacing, so short cliffs and small bumps are smoothed out).</p><p>Slopes gentler than this lose credit steadily and score zero 15° below the limit. Gentle slopes deflect less air upward. If this is set above the maximum slope, the maximum moves up to match.</p>'+scoreNote,
+ high:'<p>The steepest slope that counts fully, in degrees. Slope is the steepness of the ground, calculated from the USGS elevation grid (about 30 m spacing, so short cliffs and small bumps are smoothed out).</p><p>Slopes steeper than this lose credit steadily and score zero 15° above the limit. Very steep faces can produce turbulent air and are harder to launch from. If this is set below the minimum slope, the minimum moves down to match.</p>'+scoreNote,
+ range:'<p>How far upwind the map looks from each spot when measuring relief, in feet along the wind direction.</p><p>A longer distance can reach a lower valley floor and find more relief, but may give credit for terrain too far away to shape the lift at your launch. A shorter distance focuses on the slope right in front of you.</p>'+scoreNote,
+ opacity:'<p>How strongly the score colors are drawn on the map. On <b>Topo maps</b> the colors are blended with the shaded relief and contour lines. On <b>Satellite</b> they are drawn over the imagery with this transparency.</p><p>This changes only the display, not any scores. Lower it to see more of the terrain or imagery underneath.</p>'
+}
+$('infoClose').onclick=()=>$('infoBox').close()
+$('infoBox').onclick=e=>{if(e.target===$('infoBox'))$('infoBox').close()}
+$('controls').addEventListener('click',e=>{
+ const b=e.target.closest('button.info');if(!b)return
+ e.preventDefault()
+ $('infoTitle').textContent=b.dataset.title;$('infoText').innerHTML=info[b.dataset.info];$('infoBox').showModal()
+})
 for(let [id,title,min,max,val,unit,step] of [['wind','Wind from',0,359,270,'°'],['tol','Aspect tolerance',0,90,35,'°'],['height','Minimum relief',10,800,150,' ft',10],['low','Minimum slope',1,60,20,'°'],['high','Maximum slope',1,85,40,'°'],['range','Windward distance',300,3600,1500,' ft',100],['opacity','Overlay opacity',0,100,65,'%']]){
  if(Number.isFinite(saved[id])&&saved[id]>=min&&saved[id]<=max)val=saved[id]
  w[id]=val
- $('controls').insertAdjacentHTML('beforeend','<label>'+title+'<output id=o'+id+'>'+val+unit+'</output><input type=range id='+id+' min='+min+' max='+max+' step='+(step||1)+' value='+val+'></label>')
+ $('controls').insertAdjacentHTML('beforeend','<label>'+title+'<button type=button class=info data-info='+id+' data-title="'+title+'" aria-label="About '+title+'">i</button><output id=o'+id+'>'+val+unit+'</output><input type=range id='+id+' min='+min+' max='+max+' step='+(step||1)+' value='+val+'></label>')
  $(id).oninput=()=>{
  w[id]=+$(id).value
  if(w.low>w.high){let k=id==='low'?'high':'low';$(k).value=w[k]=w[id];$('o'+k).textContent=w[k]+'°'}
