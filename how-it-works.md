@@ -61,7 +61,7 @@ For pixel index `i` in the 344-wide array:
 - **Relief.** Walk `steps` points upwind along `(dx, dy)`. At each point, sample the terrain with bilinear interpolation between the four surrounding pixels and keep the largest `h[i] − sample`. Convert to feet.
 - **Factors**, each from 0 to 1:
   - Direction: 1 within the aspect tolerance of the wind direction, falling linearly to 0 at 45° beyond it.
-  - Slope: 1 between the minimum and maximum slope, falling linearly to 0 at 15° beyond either limit.
+  - Slope: 1 at or above the minimum slope, falling linearly to 0 at 15° below it. The maximum is fixed at 90° (`w.high = 90` in `app.js`), so steep ground is never penalized.
   - Relief: `min(1, relief / minimumRelief)`.
 - **Score** = direction × slope × relief. Flat ground (slope 0) scores 0. Points with missing data return nothing and stay transparent.
 

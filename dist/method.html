@@ -35,7 +35,7 @@ th{background:#e2eee6}
 <p><i>Example:</i> wind from 270° (west) with a 35° tolerance. Slopes facing 235°–305° score 1. A slope facing 200° is 70° off, 35° past the tolerance, and scores 1 − 35/45 ≈ 0.22.</p>
 
 <h3>2. Slope factor</h3>
-<p>The <b>slope</b> is the steepness of the ground in degrees, from the same two gradients. Between <b>Minimum slope</b> and <b>Maximum slope</b> the factor is 1. Outside that range it falls in a straight line to 0 at 15° beyond the limit. The two sliders push each other if they cross.</p>
+<p>The <b>slope</b> is the steepness of the ground in degrees, from the same two gradients. At or above the <b>Minimum slope</b> the factor is 1. On gentler ground it falls in a straight line to 0 at 15° below the minimum. There is no maximum slope, so steep faces are never penalized.</p>
 
 <h3>3. Relief factor</h3>
 <p>From each point the map steps upwind, one grid cell at a time, out to the <b>Windward distance</b>. At each step it reads the terrain height (interpolated between grid points) and records how far the starting point is above it. The largest of those drops is the <b>windward relief</b>.</p>
