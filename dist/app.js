@@ -162,7 +162,7 @@ function inside(r,x,y){
  return hit
 }
 const inspectAir=setupAir()
-map.on('click',({latlng:l})=>{
+function showSpot(l,pin){
  let z=Math.max(10,Math.min(12,map.getZoom())),p=map.project(l,z).floor(),x=p.x>>8,y=p.y>>8,h=cache.get([z,x,y].join('-')+'.png'),d=40075016.69/256/2**z/Math.cosh(Math.PI*(1-2*(y+.5)/2**z))
  let v=h&&assess(h,(p.y%256+44)*344+p.x%256+44,d,options(w,d)),div=document.createElement('div'),zero=v&&blockedBy(l)
  if(zero)v.score=0
@@ -176,8 +176,24 @@ map.on('click',({latlng:l})=>{
  }
  for(let s of hits.size?hits:['Access unknown']){let line=document.createElement('div');line.textContent=s;div.append(line)}
  div.insertAdjacentHTML('beforeend','<br><a target="_blank" rel="noopener" href="https://maps.google.com/?q='+l.lat+','+l.lng+'">View location</a>')
- L.popup({maxHeight:230}).setLatLng(l).setContent(div).openOn(map)
-})
+ const button=document.createElement('button'),row=document.createElement('div')
+ button.textContent=pin?'Remove pin':'Pin location';button.style.padding='6px 12px'
+ button.onclick=()=>{if(pin){removePin(pin);map.closePopup()}else showSpot(l,addPin(l,true))}
+ row.style.marginTop='10px';row.append(button);div.append(row)
+ L.popup({maxHeight:230,offset:pin?[0,-26]:[0,7]}).setLatLng(l).setContent(div).openOn(map)
+}
+map.on('click',({latlng:l})=>showSpot(l))
+// Pinned locations, kept in this browser's localStorage.
+const pins=[],pinIcon=L.divIcon({className:'',iconSize:[24,32],iconAnchor:[12,32],html:'<svg width=24 height=32 viewBox="0 0 24 32"><path d="M12 31C12 31 2 18.5 2 11.5a10 10 0 0 1 20 0C22 18.5 12 31 12 31z" fill="#1d4ed8" stroke="white" stroke-width="2"/><circle cx=12 cy=11.5 r=4 fill="white"/></svg>'})
+function savePins(){try{localStorage.setItem('slopeFinderPins',JSON.stringify(pins.map(m=>{const l=m.getLatLng();return [+l.lat.toFixed(6),+l.lng.toFixed(6)]})))}catch(e){}}
+function addPin(l,save){
+ const marker=L.marker(l,{icon:pinIcon,title:'Pinned location',zIndexOffset:1000}).addTo(map)
+ marker.on('click',()=>showSpot(marker.getLatLng(),marker))
+ pins.push(marker);if(save)savePins()
+ return marker
+}
+function removePin(marker){marker.remove();pins.splice(pins.indexOf(marker),1);savePins()}
+try{for(const [lat,lng] of JSON.parse(localStorage.getItem('slopeFinderPins'))||[])if(Number.isFinite(lat)&&Number.isFinite(lng))addPin(L.latLng(lat,lng))}catch(e){}
 
 // Keep roads above land shading and below town names. Neither layer captures taps.
 const roadPane=map.createPane('roadPane')
