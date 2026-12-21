@@ -102,6 +102,8 @@ The map is created with `closePopupOnClick: false` and popups have no close butt
 
 Point-in-polygon tests use the even-odd ray casting in `inside()`, with a bounding-box check first.
 
+- **Locate me.** The `#locate` button beside the title calls `navigator.geolocation.getCurrentPosition` (high accuracy, 15 s timeout, 30 s max age). It draws a blue `circleMarker` and an accuracy `L.circle` in `mePane` (z 610, above roads, below popups) and centers the map at zoom 13 or closer. Errors, and positions outside the map's bounds, show in `#locateMsg` under the title. Geolocation needs HTTPS, which GitHub Pages provides.
+
 ## 8. Other layers
 
 These are vector overlays drawn by Leaflet, independent of the scoring:

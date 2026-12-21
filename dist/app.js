@@ -253,6 +253,28 @@ if(sharedSpot){
   history.replaceState(null,'',location.pathname)
  },200)
 }
+// Locate me: ask for the device position (the browser asks permission the first time) and mark it with a
+// blue dot inside a pale circle the size of the reported accuracy.
+let myDot,myRing
+const mePane=map.createPane('mePane');mePane.style.zIndex=610;mePane.style.pointerEvents='none'
+function locateMsg(text){$('locateMsg').textContent=text;$('locateMsg').hidden=!text}
+$('locate').onclick=()=>{
+ $('locate').blur();locateMsg('')
+ if(!navigator.geolocation)return locateMsg('This browser cannot share its location.')
+ $('locate').classList.add('busy')
+ navigator.geolocation.getCurrentPosition(({coords:{latitude:lat,longitude:lng,accuracy}})=>{
+  $('locate').classList.remove('busy')
+  const l=L.latLng(lat,lng)
+  if(myDot){myDot.remove();myRing.remove()}
+  myRing=L.circle(l,{pane:'mePane',radius:accuracy,interactive:false,color:'#1a73e8',weight:1,opacity:.5,fillColor:'#1a73e8',fillOpacity:.12}).addTo(map)
+  myDot=L.circleMarker(l,{pane:'mePane',radius:8,interactive:false,color:'white',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(map)
+  if(map.options.maxBounds.contains(l))map.setView(l,Math.max(map.getZoom(),13))
+  else locateMsg('You are outside the area this map covers.')
+ },e=>{
+  $('locate').classList.remove('busy')
+  locateMsg(e.code===1?'Location permission was denied. Allow it in your browser settings to use this.':'Could not get your location. Try again.')
+ },{enableHighAccuracy:true,timeout:15000,maximumAge:30000})
+}
 try{for(const [lat,lng] of JSON.parse(localStorage.getItem('slopeFinderPins'))||[])if(Number.isFinite(lat)&&Number.isFinite(lng))addPin(L.latLng(lat,lng))}catch(e){}
 
 // Keep roads above land shading and below town names. Neither layer captures taps.
