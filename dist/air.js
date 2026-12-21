@@ -9,7 +9,7 @@ function containsAir(feature,point){
  return (g.type==='Polygon'?[g.coordinates]:g.coordinates).some(poly=>poly.filter(r=>inside(r,point.lng,point.lat)).length%2)
 }
 // 0 ft AGL grid cells and security zones; slopes inside score zero while the FAA layer is on.
-let blockers=[]
+let blockers=[],airDone=false
 const blockerNames={zero:'FAA 0 ft grid',security:'FAA security zone'}
 function blockedBy(l){
  if(!$('air').checked)return ''
@@ -56,7 +56,7 @@ function setupAir(){
   sync()
   if(blockers.length)refresh()
   note.textContent=state=''
- }).catch(()=>{note.textContent=state='FAA layer unavailable. Reload to retry.'})
+ }).catch(()=>{note.textContent=state='FAA layer unavailable. Reload to retry.'}).finally(()=>airDone=true)
  return (point,div)=>{
   const hits=new Set()
   if(group)group.eachLayer(layer=>{

@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),w={},bounds=L.latLngBounds([[32.5,-117.61],[33.56,-115.96]])
-let timer,land,areas=[],failed=false
+let timer,land,areas=[],failed=false,landDone=false,countiesDone=false
 // Explanations shown by each slider's (i) button.
 const scoreNote='<p><b>How the score works:</b> each spot gets a direction, slope and relief factor from 0 to 1. The score is all three multiplied together, so a spot must do well on every one to be a full match. Flat ground always scores zero.</p>'
 const info={
@@ -37,7 +37,11 @@ for(let [id,title,min,max,val,unit,step] of [['wind','Wind from',0,359,270,'°']
  }
 }
 const map=L.map('map',{minZoom:9,maxZoom:16,maxBounds:bounds.pad(.35),preferCanvas:true,closePopupOnClick:false}).fitBounds(bounds)
-if(Array.isArray(saved.view)&&saved.view.length===3&&saved.view.every(Number.isFinite))map.setView([saved.view[0],saved.view[1]],saved.view[2])
+// A shared link (?at=lat,lng) zooms to that spot; its popup opens once the data it needs has loaded.
+const shared=(new URLSearchParams(location.search).get('at')||'').split(',').map(Number)
+const sharedSpot=shared.length===2&&shared.every(Number.isFinite)&&bounds.pad(.35).contains(shared)?L.latLng(shared):null
+if(sharedSpot)map.setView(sharedSpot,14)
+else if(Array.isArray(saved.view)&&saved.view.length===3&&saved.view.every(Number.isFinite))map.setView([saved.view[0],saved.view[1]],saved.view[2])
 L.control.scale().addTo(map)
 map.attributionControl.setPrefix('Leaflet · USGS 3DEP / PAD-US')
 const cache=new Map()
@@ -109,7 +113,7 @@ const codes={OA:'Open',RA:'Restricted',XA:'Closed',UK:'Unknown'}
 fetch('land.json',{signal:AbortSignal.timeout(20000)}).then(r=>r.json()).then(data=>{
  land=L.geoJSON(data,{interactive:false,style:f=>({color:({OA:'#0058cd',RA:'#9820cc',XA:'#171722'})[f.properties.Pub_Access]||'#888',weight:1.4,fillOpacity:.16}),onEachFeature:(f,l)=>areas.push(l)})
  $('access').onchange()
-}).catch(()=>{$('key').textContent='Access unavailable. Reload to retry.'})
+}).catch(()=>{$('key').textContent='Access unavailable. Reload to retry.'}).finally(()=>landDone=true)
 $('access').onchange=()=>{if(land)$('access').checked?land.addTo(map):land.remove()}
 // California state border (coast and Mexico border), always shown.
 const statePane=map.createPane('statePane')
@@ -133,7 +137,7 @@ fetch('cities.json',{signal:AbortSignal.timeout(15000)}).then(r=>r.json()).then(
 }).catch(()=>{cityFailed=true;$('cities').onchange()})
 // Unincorporated points fall back to the county name.
 let counties
-fetch('counties.json',{signal:AbortSignal.timeout(15000)}).then(r=>r.json()).then(data=>{counties=L.geoJSON(data)}).catch(()=>{})
+fetch('counties.json',{signal:AbortSignal.timeout(15000)}).then(r=>r.json()).then(data=>{counties=L.geoJSON(data)}).catch(()=>{}).finally(()=>countiesDone=true)
 function within(group,l){
  const names=[]
  if(group)group.eachLayer(layer=>{
@@ -191,6 +195,34 @@ function showSpot(l,pin){
  button.className='action';button.textContent=pin?'Remove Pin':'Add Pin'
  button.onclick=()=>{if(pin){removePin(pin);map.closePopup()}else showSpot(l,addPin(l,true))}
  div.lastChild.append(button)
+ // Share: reveal a link that reopens this spot, selected and ready to copy.
+ const share=document.createElement('button')
+ share.className='action';share.textContent='Share Location'
+ share.onclick=()=>{
+  share.hidden=true // hide rather than remove, so Leaflet still sees the click as inside the popup
+  // Taps land exactly on terrain cell edges, so rounding can tip into the next cell. Nudge by 1e-6° until the
+  // rounded point lands in the same finest (z12) cell, and so in the same cell at every zoom.
+  const cell=ll=>map.project(ll,12).floor().toString(),want=cell(l)
+  let at=[l.lat.toFixed(6),l.lng.toFixed(6)]
+  nudge:for(const dy of [0,1,-1])for(const dx of [0,1,-1]){
+   const c=[(+at[0]+dy*1e-6).toFixed(6),(+at[1]+dx*1e-6).toFixed(6)]
+   if(cell(L.latLng(+c[0],+c[1]))===want){at=c;break nudge}
+  }
+  const url=location.origin+location.pathname+'?at='+at.join(',')
+  const box=document.createElement('div');box.className='share'
+  box.innerHTML='<input readonly aria-label="Link to this location"><button class=action>Copy</button>'
+  const input=box.firstChild,copy=box.lastChild
+  input.value=url
+  input.onfocus=()=>input.select()
+  copy.onclick=()=>{
+   input.select()
+   const done=()=>{copy.textContent='Copied';setTimeout(()=>copy.textContent='Copy',1500)}
+   if(navigator.clipboard)navigator.clipboard.writeText(url).then(done,()=>{try{document.execCommand('copy');done()}catch(e){}})
+   else{try{document.execCommand('copy');done()}catch(e){}}
+  }
+  div.append(box);input.focus();popup.update()
+ }
+ div.lastChild.append(share)
  // Tall enough for most points without scrolling, but never taller than the map leaves room for.
  popup=L.popup({maxWidth:340,maxHeight:Math.max(200,Math.min(420,map.getSize().y-70)),closeButton:false,offset:pin?[0,-26]:[0,7]}).setLatLng(l).setContent(div).openOn(map)
 }
@@ -212,6 +244,15 @@ function addPin(l,save){
  return marker
 }
 function removePin(marker){marker.remove();pins.splice(pins.indexOf(marker),1);savePins()}
+if(sharedSpot){
+ // Wait for the spot's terrain tile, land, city, county and FAA data (up to 20 s), then open its popup once.
+ const started=Date.now(),z=Math.max(10,Math.min(12,map.getZoom())),p=map.project(sharedSpot,z),key=[z,p.x>>8,p.y>>8].join('-')+'.png'
+ const wait=setInterval(()=>{
+  if(!(cache.has(key)&&landDone&&countiesDone&&(cities||cityFailed)&&airDone)&&Date.now()-started<20000)return
+  clearInterval(wait);showSpot(sharedSpot)
+  history.replaceState(null,'',location.pathname)
+ },200)
+}
 try{for(const [lat,lng] of JSON.parse(localStorage.getItem('slopeFinderPins'))||[])if(Number.isFinite(lat)&&Number.isFinite(lng))addPin(L.latLng(lat,lng))}catch(e){}
 
 // Keep roads above land shading and below town names. Neither layer captures taps.
