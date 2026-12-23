@@ -54,3 +54,16 @@ curl -fsSL https://www2.census.gov/geo/tiger/TIGER2025/STATE/tl_2025_us_state.zi
 unzip -o /tmp/coast.zip -d /tmp/state && unzip -o /tmp/state.zip -d /tmp/state
 python3 state.py /tmp/state/tl_2025_us_coastline.shp /tmp/state/tl_2025_us_state.shp
 ```
+
+## Building distances (blue channel, `buildings` branch)
+
+The blue channel of each elevation tile holds the ground distance in meters from that cell to the
+nearest building: 0 means a building touches the cell, 1–254 is the distance, 255 means 255 m or more.
+Heights (red and green) are unchanged. Data: Overture Maps buildings, release 2026-12-16.0 (ODbL;
+merges OpenStreetMap, Microsoft ML Buildings, Google Open Buildings and Esri Community Maps).
+
+    pip install duckdb scipy shapely numpy pillow
+    python3 buildings.py download buildings.parquet   # ~370 MB, ~15 s; keep it out of the repo
+    python3 buildings.py encode buildings.parquet      # ~3 min; rewrites blue in dist/*-*-*.png
+
+The app does not use blue yet.
