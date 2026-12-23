@@ -8,6 +8,7 @@ const info={
  height:'<p>How far the ground must drop away in front of a spot, looking into the wind. From each spot the map steps upwind as far as the <b>Windward distance</b> and finds the greatest height of the spot above the terrain along that line.</p><p>Relief at or above this value gets full credit. Less relief scores proportionally, so half the minimum gives 50%. More relief usually means a taller, stronger band of lift. Trees, buildings and other obstructions are not considered.</p>'+scoreNote,
  low:'<p>The gentlest slope that counts fully, in degrees. Slope is the steepness of the ground, calculated from the USGS elevation grid (about 30 m spacing, so short cliffs and small bumps are smoothed out).</p><p>Slopes gentler than this lose credit steadily and score zero 15° below the limit. Gentle slopes deflect less air upward.</p><p>There is no maximum: steeper ground always counts fully.</p>'+scoreNote,
  range:'<p>How far upwind the map looks from each spot when measuring relief, in feet along the wind direction.</p><p>A longer distance can reach a lower valley floor and find more relief, but may give credit for terrain too far away to shape the lift at your launch. A shorter distance focuses on the slope right in front of you.</p>'+scoreNote,
+ buffer:'<p>How close to a building a spot can be and still be scored. Any terrain cell with a building in it, or within this many meters of one, scores zero and shows red. At 0 m only cells that contain a building are ruled out.</p><p>Buildings come from Overture Maps, which combines OpenStreetMap, Microsoft, Google and Esri building outlines. Some sheds, barns and new construction are missing, so always check the ground yourself. Terrain cells are about 30 m across, so one house can rule out a whole cell.</p>'+scoreNote,
  opacity:'<p>How strongly the score colors are drawn on the map. On <b>Topo maps</b> the colors are blended with the shaded relief and contour lines. On <b>Satellite</b> they are drawn over the imagery with this transparency.</p><p>This changes only the display, not any scores. Lower it to see more of the terrain or imagery underneath.</p>'
 }
 $('infoClose').onclick=()=>$('infoBox').close()
@@ -21,7 +22,7 @@ $('controls').addEventListener('click',e=>{
 w.high=90
 // Index of the compass button (N, NE … NW) closest to the wind slider; scoring uses the exact slider value.
 const nearestWind=()=>Math.round(w.wind/45)%8
-for(let [id,title,min,max,val,unit,step] of [['wind','Wind from',0,359,270,'°'],['tol','Aspect tolerance',0,90,35,'°'],['height','Minimum relief',10,800,150,' ft',10],['low','Minimum slope',1,60,20,'°'],['range','Windward distance',300,3600,1500,' ft',100],['opacity','Overlay opacity',0,100,65,'%']]){
+for(let [id,title,min,max,val,unit,step] of [['wind','Wind from',0,359,270,'°'],['tol','Aspect tolerance',0,90,35,'°'],['height','Minimum relief',10,800,150,' ft',10],['low','Minimum slope',1,60,20,'°'],['range','Windward distance',300,3600,1500,' ft',100],['buffer','Building buffer',0,200,20,' m',5],['opacity','Overlay opacity',0,100,65,'%']]){
  if(Number.isFinite(saved[id])&&saved[id]>=min&&saved[id]<=max)val=saved[id]
  w[id]=val
  $('controls').insertAdjacentHTML('beforeend','<label>'+title+'<button type=button class=info data-info='+id+' data-title="'+title+'" aria-label="About '+title+'">i</button><output id=o'+id+'>'+val+unit+'</output><input type=range id='+id+' min='+min+' max='+max+' step='+(step||1)+' value='+val+'></label>')
@@ -62,6 +63,7 @@ const grid=new (L.GridLayer.extend({createTile(c,done){
  if(!v)continue
  let {e,n,score:s}=v
  if(zero&&zero[y*256+x])s=0
+ if(h.bld[i]<=w.buffer)s=0
  let b=198+85*(e-n)/Math.hypot(1,e,n),t=o.opacity/100
  if(Math.floor(h[i]/100)!==Math.floor(h[i-1]/100)||Math.floor(h[i]/100)!==Math.floor(h[i-344]/100))b*=.78
  if(h[i]<=0&&v.slope===0)continue
@@ -79,8 +81,10 @@ const grid=new (L.GridLayer.extend({createTile(c,done){
  let img=new Image(),timeout=setTimeout(()=>img.onerror(),15000)
  img.onerror=()=>{clearTimeout(timeout);img.onload=null;failed=true;done(Error(),canvas);report()}
  img.onload=()=>{clearTimeout(timeout);let a=document.createElement('canvas');a.width=a.height=344;let q=a.getContext('2d');q.drawImage(img,0,0)
- let p=q.getImageData(0,0,344,344).data,h=new Float32Array(344*344)
- for(let i=0;i<h.length;i++){let v=p[i*4]*256+p[i*4+1];h[i]=v?(v-1000)/2:NaN}
+ let p=q.getImageData(0,0,344,344).data,h=new Float32Array(344*344),bld=new Uint8Array(344*344)
+ // Red and green hold height; blue holds meters to the nearest building (0 = in the cell, 255 = 255 m or more).
+ for(let i=0;i<h.length;i++){let v=p[i*4]*256+p[i*4+1];h[i]=v?(v-1000)/2:NaN;bld[i]=p[i*4+2]}
+ h.bld=bld
  if(cache.size>100)cache.delete(cache.keys().next().value)
  cache.set(name,h);paint(h)}
  img.src=name
@@ -176,11 +180,13 @@ function inside(r,x,y){
 const inspectAir=setupAir()
 function showSpot(l,pin){
  let z=Math.max(10,Math.min(12,map.getZoom())),p=map.project(l,z).floor(),x=p.x>>8,y=p.y>>8,h=cache.get([z,x,y].join('-')+'.png'),d=40075016.69/256/2**z/Math.cosh(Math.PI*(1-2*(y+.5)/2**z))
- let v=h&&assess(h,(p.y%256+44)*344+p.x%256+44,d,options(w,d)),div=document.createElement('div'),zero=v&&blockedBy(l)
+ let idx=(p.y%256+44)*344+p.x%256+44,v=h&&assess(h,idx,d,options(w,d)),div=document.createElement('div'),zero=v&&blockedBy(l)
+ const near=h?h.bld[idx]:255,nearText=near===0?'Building in this cell':near===255?'Nearest building 255+ m':'Nearest building '+near+' m'
+ if(v&&!zero&&near<=w.buffer)zero=near?'building within '+w.buffer+' m':'building'
  if(zero)v.score=0
  // Google Earth 3D view: ground altitude in meters, camera 1.2 km away, tilted 70°, facing into the wind.
  const earth='https://earth.google.com/web/@'+l.lat.toFixed(6)+','+l.lng.toFixed(6)+','+Math.round(v?v.a*.3048:0)+'a,1200d,35y,'+w.wind+'h,70t,0r'
- div.innerHTML='<div style="white-space:nowrap"><b>'+l.lat.toFixed(5)+', '+l.lng.toFixed(5)+'</b><a class=gmaps target="_blank" rel="noopener" href="'+earth+'">Google Earth</a><a class=gmaps target="_blank" rel="noopener" href="https://maps.google.com/?q='+l.lat+','+l.lng+'">Google Maps</a></div>'+(v?'Score '+Math.floor(v.score*100)+'%'+(zero?' ('+zero+')':'')+' · '+Math.round(v.a)+' ft elevation<br>Slope '+v.slope.toFixed(1)+'° · Aspect '+(v.slope?Math.round(v.aspect)%360+'°':'—')+'<br>Windward relief '+Math.round(v.r)+' ft':'Terrain unavailable')+'<hr>'
+ div.innerHTML='<div style="white-space:nowrap"><b>'+l.lat.toFixed(5)+', '+l.lng.toFixed(5)+'</b><a class=gmaps target="_blank" rel="noopener" href="'+earth+'">Google Earth</a><a class=gmaps target="_blank" rel="noopener" href="https://maps.google.com/?q='+l.lat+','+l.lng+'">Google Maps</a></div>'+(v?'Score '+Math.floor(v.score*100)+'%'+(zero?' ('+zero+')':'')+' · '+Math.round(v.a)+' ft elevation<br>Slope '+v.slope.toFixed(1)+'° · Aspect '+(v.slope?Math.round(v.aspect)%360+'°':'—')+'<br>Windward relief '+Math.round(v.r)+' ft<br>'+nearText:'Terrain unavailable')+'<hr>'
  inspectCity(l,div)
  inspectAir(l,div)
  let hits=new Set()
@@ -395,7 +401,7 @@ refreshStreets()
 // Remember settings and map view between visits.
 function saveSettings(){
  const c=map.getCenter(),s={view:[+c.lat.toFixed(5),+c.lng.toFixed(5),map.getZoom()],base:$('base').value}
- for(const id of ['wind','tol','height','low','range','opacity'])s[id]=w[id]
+ for(const id of ['wind','tol','height','low','range','buffer','opacity'])s[id]=w[id]
  for(const id of ['only','roads','streets','access','cities','air'])s[id]=$(id).checked
  try{localStorage.setItem('slopeFinder',JSON.stringify(s))}catch(e){}
 }

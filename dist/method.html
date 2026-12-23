@@ -39,13 +39,14 @@ th{background:#e2eee6}
 
 <h3>3. Relief factor</h3>
 <p>From each point the map steps upwind, one grid cell at a time, out to the <b>Windward distance</b>. At each step it reads the terrain height (interpolated between grid points) and records how far the starting point is above it. The largest of those drops is the <b>windward relief</b>.</p>
-<p>The factor is the relief divided by the <b>Minimum relief</b>, capped at 1. Half the minimum gives 0.5. Trees, buildings and other obstructions are not part of the elevation data and are ignored.</p>
+<p>The factor is the relief divided by the <b>Minimum relief</b>, capped at 1. Half the minimum gives 0.5. Trees and other obstructions are not part of the elevation data and are ignored. Buildings are handled separately, below.</p>
 
 <h3>Combining and display</h3>
 <ul>
 <li><b>Score</b> = direction × slope × relief. The color ramp runs red (0%) through yellow (50%) to green (100%).</li>
 <li><b>Full matches only</b> hides everything below 100%.</li>
 <li><b>FAA overrides.</b> With the FAA layer on, every point inside an FAA security zone or a 0 ft AGL facility grid cell is scored 0% and drawn red. The popup names the reason. Restricted areas do not change scores because they are not always active.</li>
+<li><b>Building buffer.</b> Every terrain cell that contains a building, or lies within the <b>Building buffer</b> distance of one (default 20 m), is scored 0% and drawn red. The popup shows the distance to the nearest building and names the reason when a spot is ruled out. Building outlines come from <a href="https://docs.overturemaps.org/guides/buildings/" target="_blank" rel="noopener">Overture Maps</a>. They were drawn on a grid of about 4 m, and each terrain cell stores the shortest distance in meters from any part of the cell to a building, up to 254 m. That is why the buffer can be changed instantly without downloading anything. Some sheds, barns and recent construction are missing from the data, and because a cell is about 30 m across, one house can rule out a whole cell.</li>
 <li><b>Overlay opacity</b> controls only how strongly the colors are drawn. It never changes a score.</li>
 </ul>
 
@@ -122,6 +123,7 @@ th{background:#e2eee6}
 <tr><td>Roads, streets, places, cities, counties</td><td><a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html" target="_blank" rel="noopener">U.S. Census Bureau TIGER/Line</a></td><td>2025</td></tr>
 <tr><td>Land access</td><td><a href="https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-data-overview" target="_blank" rel="noopener">USGS PAD-US</a></td><td>Dec 12, 2026</td></tr>
 <tr><td>FAA restrictions and grids</td><td><a href="https://www.faa.gov/uas/commercial_operators/uas_facility_maps" target="_blank" rel="noopener">FAA UAS data</a></td><td>Dec 12, 2026 (grids effective Nov 26, 2026)</td></tr>
+<tr><td>Buildings</td><td><a href="https://overturemaps.org/" target="_blank" rel="noopener">Overture Maps</a> buildings (OpenStreetMap, Microsoft, Google and Esri outlines), ODbL</td><td>Release 2026-12-16</td></tr>
 <tr><td>Map display</td><td><a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a></td><td></td></tr>
 </table>
 </main></html>

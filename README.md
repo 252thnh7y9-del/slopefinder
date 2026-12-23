@@ -66,4 +66,5 @@ merges OpenStreetMap, Microsoft ML Buildings, Google Open Buildings and Esri Com
     python3 buildings.py download buildings.parquet   # ~370 MB, ~15 s; keep it out of the repo
     python3 buildings.py encode buildings.parquet      # ~3 min; rewrites blue in dist/*-*-*.png
 
-The app does not use blue yet.
+The app reads blue for the **Building buffer** slider (0–200 m, default 20 m): cells at or within
+the buffer score 0.
