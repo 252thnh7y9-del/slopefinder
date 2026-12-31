@@ -25,6 +25,7 @@ prepare.py ──► dist/z-x-y.png (elevation tiles)
 
 - **Source.** USGS 3DEP 1 arc-second DEM (about 31 m north–south, 26 m east–west at 33° N). `prepare.py` resamples it with bilinear interpolation into Web Mercator tiles.
 - **Encoding.** Each pixel stores one height in two color channels: `value = red × 256 + green`. Heights in meters are `(value − 1000) / 2`, a half-meter precision. A value of 0 means no data.
+- **Blue channel.** Meters from the cell to the nearest building: 0 = a building touches the cell, 255 = 255 m or more. Written by `buildings.py` from Overture Maps buildings. The app keeps it as `h.bld` (a `Uint8Array` attached to the height array) for the building buffer.
 - **Buffer.** Each file is **344 × 344 pixels**: the 256 × 256 map tile plus a **44-pixel border** of neighboring terrain on every side. Slope needs each pixel's neighbors, and relief looks up to 3,600 ft upwind. At zoom 12 (about 32 m per pixel) the border is about 1.4 km, so every calculation stays inside one file and tile edges show no seams.
 - **Grid spacing in use.** About 128 m at zoom 10, 64 m at zoom 11 and 32 m at zoom 12.
 
@@ -74,10 +75,11 @@ For each of the 256 × 256 visible pixels (offset by the 44-pixel border):
 1. **Hillshade.** `b = 198 + 85 × (e − n) / √(1 + e² + n²)`, a gray level lit from the northwest.
 2. **Contours.** If the 100 m elevation band differs from the pixel to the left or above, `b` is darkened by 22%.
 3. **Water.** Points at or below sea level with zero slope are left transparent. Flat ground above sea level is colored red like any other 0% score.
-4. **FAA override.** When the FAA layer is on, `blockMask()` in `air.js` rasterizes every FAA security zone and 0 ft AGL facility grid cell touching the tile onto a 256 × 256 mask. Masked points get a score of 0.
-5. **Visibility.** The score color is hidden (`t = 0`) for anything below 100% when **Full matches only** is checked.
-6. **Color.** The score maps onto a red → yellow → green ramp.
-7. **Blend.**
+4. **Building buffer.** `h.bld[i]` (blue channel, meters to the nearest building) at or below `w.buffer` sets the score to 0. The buffer slider runs 0–200 m in 5 m steps, default 20.
+5. **FAA override.** When the FAA layer is on, `blockMask()` in `air.js` rasterizes every FAA security zone and 0 ft AGL facility grid cell touching the tile onto a 256 × 256 mask. Masked points get a score of 0.
+6. **Visibility.** The score color is hidden (`t = 0`) for anything below 100% when **Full matches only** is checked.
+7. **Color.** The score maps onto a red → yellow → green ramp.
+8. **Blend.**
    - Topo maps: `pixel = shade × (1 − t) + color × t`, opaque, where `t` is the overlay opacity.
    - Satellite: the shade is skipped and the color is written with alpha `t`, so the USGS imagery layer underneath shows through.
 
