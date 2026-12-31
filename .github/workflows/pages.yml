@@ -29,19 +29,6 @@ jobs:
       - run: npm ci
       # Minify the scripts into _site with content-hashed filenames for cache busting.
       - run: npm run build
-      # Preview: if the branch named in PREVIEW_BRANCH exists, also publish it at /preview/.
-      # The main site is unchanged. Pushes to that branch don't deploy on their own: re-run this workflow.
-      - name: Build preview
-        env:
-          PREVIEW_BRANCH: buildings
-        run: |
-          if git fetch --depth 1 origin "$PREVIEW_BRANCH"; then
-            git worktree add _preview FETCH_HEAD
-            node _preview/build.mjs _preview/dist _site/preview
-            sed -i 's|<title>|<title>PREVIEW · |; s|<h1>Slope Finder</h1>|<h1>Slope Finder <small>PREVIEW</small></h1>|' _site/preview/index.html
-          else
-            echo "No $PREVIEW_BRANCH branch, so no preview."
-          fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
